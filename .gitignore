@@ -1,0 +1,19 @@
+# Dependencies
+node_modules/
+frontend/node_modules/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Builds & caches
+frontend/dist/
+.vercel/
+*.log
+
+# Environment files
+.env
+.env.local
+frontend/.env
+frontend/.env.local
+api/.env

@@ -1,0 +1,19 @@
+feat: implement QuadMart (Heritage College Marketplace) MVP
+
+- Database & RLS (supabase/):
+  - Add initial schema (profiles, 8 seeded categories, listings with tsvector/pg_trgm indexes, listing_images, conversations, messages, saved_listings, reports, admin_audit_log, notifications, rate_limits)
+  - Add search_listings RPC (FTS + trigram fallback), message metadata trigger, privileged profile field guard, and atomic rate-limit RPC
+  - Configure RLS policies allowing public read of visible active listings/images and authenticated-only writes/messaging/moderation
+
+- FastAPI Backend (api/):
+  - Implement Supabase JWT auth guard, suspension enforcement, and stateless rate limiting
+  - Enforce @heritageit.edu.in email domain allow-list before OTP dispatch
+  - Add endpoints for onboarding, profile management/deletion, listing CRUD/status (30 active & 10/day caps), idempotent conversations, messaging, anonymous reporting, admin moderation/audit-logged chat inspection, and housekeeping cron
+  - Add pytest unit/integration suite (7/7 passing against FakeSupabaseClient)
+
+- React + Vite + Tailwind Frontend (frontend/):
+  - Apply QuadMart dark-first obsidian design tokens, landing page with interactive tabbed live marketplace preview, and mobile-first navigation shell
+  - Enable public browsing on /, /browse, /search, /category/:slug, and /listings/:id while gating buying, messaging, saving, reporting, and selling behind @heritageit.edu.in OTP login with redirect return
+  - Implement client-side image compression/thumbnailing (max 1600px, <=5 MB), realtime chatroom with optimistic UI, My Activity dashboard, and Admin moderation console
+  - Include Local Demo Mode fallback when Supabase env vars are unconfigured
+  - Add Vitest suite (7/7 passing) and verify TypeScript typecheck & Vite production build

@@ -1,0 +1,29 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    color-scheme: dark;
+  }
+
+  body {
+    background-color: #000000;
+    color: #F4F4F5;
+    font-family: "Geist", system-ui, sans-serif;
+  }
+
+  :focus-visible {
+    outline: 2px solid #6D5DF6;
+    outline-offset: 2px;
+  }
+}
+
+.dotted-wordmark {
+  background-image: radial-gradient(rgba(229, 224, 237, 0.24) 1.5px, transparent 1.5px);
+  background-size: 8px 8px;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}

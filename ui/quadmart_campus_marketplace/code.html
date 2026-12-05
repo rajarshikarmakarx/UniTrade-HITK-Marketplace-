@@ -1,0 +1,1032 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>QuadMart — Campus Marketplace for Used Gear &amp; Hostel Essentials</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'accent': '#6D5DF6',
+        'success': '#22C55E',
+        'warning': '#F59E0B',
+        'light-primary': '#5441DC',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#6D5DF6',
+        'light-on-primary-container': '#FFFCFF',
+        'light-secondary': '#5C5698',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#BDB6FF',
+        'light-on-secondary-container': '#4A4585',
+        'light-tertiary': '#924800',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#B75C00',
+        'light-on-tertiary-container': '#FFFCFF',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#FCF8FF',
+        'light-on-background': '#1C1B24',
+        'light-surface': '#FCF8FF',
+        'light-surface-dim': '#DCD8E5',
+        'light-surface-bright': '#FCF8FF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F6F1FF',
+        'light-surface-container': '#F0ECF9',
+        'light-surface-container-high': '#EAE6F3',
+        'light-surface-container-highest': '#E5E0ED',
+        'light-on-surface': '#1C1B24',
+        'light-surface-variant': '#E4E0F4',
+        'light-on-surface-variant': '#474555',
+        'light-outline': '#787586',
+        'light-outline-variant': '#C8C4D7',
+        'light-inverse-surface': '#312F39',
+        'light-inverse-on-surface': '#F3EFFC',
+        'light-inverse-primary': '#C6C0FF',
+        'dark-primary': '#C6C0FF',
+        'dark-on-primary': '#2700A1',
+        'dark-primary-container': '#6D5DF6',
+        'dark-on-primary-container': '#FFFCFF',
+        'dark-secondary': '#C6C0FF',
+        'dark-on-secondary': '#2D2766',
+        'dark-secondary-container': '#464181',
+        'dark-on-secondary-container': '#B7B0F9',
+        'dark-tertiary': '#FFB785',
+        'dark-on-tertiary': '#502500',
+        'dark-tertiary-container': '#B75C00',
+        'dark-on-tertiary-container': '#FFFCFF',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#000000',
+        'dark-on-background': '#F4F4F5',
+        'dark-surface': '#000000',
+        'dark-surface-dim': '#000000',
+        'dark-surface-bright': '#27272E',
+        'dark-surface-container-lowest': '#000000',
+        'dark-surface-container-low': '#0A0A0C',
+        'dark-surface-container': '#111114',
+        'dark-surface-container-high': '#18181C',
+        'dark-surface-container-highest': '#222227',
+        'dark-on-surface': '#F4F4F5',
+        'dark-surface-variant': '#27272E',
+        'dark-on-surface-variant': '#A1A1AA',
+        'dark-outline': '#71717A',
+        'dark-outline-variant': '#27272E',
+        'dark-inverse-surface': '#F4F4F5',
+        'dark-inverse-on-surface': '#09090B',
+        'dark-inverse-primary': '#5643DE',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '64px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Space Grotesk"', 'sans-serif'],
+        'headline': ['"Space Grotesk"', 'sans-serif'],
+        'title': ['"Geist"', 'sans-serif'],
+        'body': ['"Geist"', 'sans-serif'],
+        'label': ['"Geist"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['56px', { lineHeight: '62px', letterSpacing: '-1.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'headline-lg': ['38px', { lineHeight: '44px', letterSpacing: '-0.8px', fontWeight: '600' }],
+        'headline-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'headline-md': ['24px', { lineHeight: '30px', letterSpacing: '-0.3px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '26px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['17px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.4px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=Space+Grotesk:wght@500;600;700&amp;family=Space+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    .dotted-wordmark {
+      background-image: radial-gradient(rgba(229, 224, 237, 0.28) 1.5px, transparent 1.5px);
+      background-size: 8px 8px;
+    }
+    [hidden] {
+      display: none !important;
+    }
+  </style>
+</head>
+<body class="min-h-[1024px] bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased selection:bg-accent selection:text-dark-on-primary-container" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+  <!-- Top Announcement Strip -->
+  <div class="w-full bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest pt-gutter-sm pb-gutter-xs px-gutter-md">
+    <div class="max-w-6xl mx-auto flex items-center justify-center gap-gutter-sm">
+      <span class="material-symbols-outlined text-success text-body-md" aria-hidden="true">verified_user</span>
+      <p class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant text-center" data-design-text-token="label-sm">
+        Verified .edu campus marketplace — Zero listing fees for students
+      </p>
+    </div>
+  </div>
+
+  <!-- Sticky Navigation Header -->
+  <header class="sticky top-0 z-40 w-full border-b border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface">
+    <div class="max-w-6xl mx-auto px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-md">
+      <!-- Brand Mark -->
+      <a href="#top" class="flex items-center gap-gutter-sm text-light-on-surface dark:text-dark-on-surface">
+        <span class="inline-flex items-center justify-center w-8 h-8 rounded bg-dark-surface-container-high border border-dark-outline-variant font-label text-label-sm text-dark-primary">
+          <span data-design-text-token="label-sm">[Q]</span>
+        </span>
+        <span class="font-headline text-title-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-lg">QuadMart</span>
+      </a>
+
+      <!-- Primary Navigation -->
+      <nav aria-label="Primary" class="hidden md:flex items-center gap-gutter-lg">
+        <a href="#marketplace-preview" class="font-label text-label-lg text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change">
+          <span data-design-text-token="label-lg">Marketplace</span>
+        </a>
+        <a href="#categories-section" class="font-label text-label-lg text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change">
+          <span data-design-text-token="label-lg">Categories</span>
+        </a>
+        <a href="#sell-section" class="font-label text-label-lg text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change">
+          <span data-design-text-token="label-lg">Sell Stuff</span>
+        </a>
+        <a href="#chatroom-section" class="font-label text-label-lg text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change">
+          <span data-design-text-token="label-lg">Chatroom</span>
+        </a>
+        <a href="#safety-section" class="font-label text-label-lg text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change">
+          <span data-design-text-token="label-lg">Campus Trust</span>
+        </a>
+      </nav>
+
+      <!-- Header Actions -->
+      <div class="flex items-center gap-gutter-sm shrink-0">
+        <button type="button" id="open-login-btn" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-sm sm:px-gutter-lg py-gutter-sm rounded bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-lg hover:bg-light-surface-container-highest dark:hover:bg-dark-surface-container-highest transition-colors duration-state-change cursor-pointer shrink-0">
+          <span data-design-text-token="label-lg">Log in</span>
+        </button>
+        <button type="button" id="open-sell-btn" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-sm sm:px-gutter-lg py-gutter-sm rounded bg-light-primary dark:bg-dark-inverse-surface text-light-on-primary dark:text-dark-inverse-on-surface font-label text-label-lg hover:opacity-90 transition-opacity duration-state-change cursor-pointer shrink-0">
+          <span data-design-text-token="label-lg">List an Item</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="top" class="flex flex-col">
+
+    <!-- HERO SECTION -->
+    <section id="marketplace-preview" class="pt-16 pb-12 px-gutter-lg">
+      <div class="max-w-6xl mx-auto flex flex-col items-center text-center gap-gutter-lg">
+        <h1 class="font-display text-display-lg-mobile md:text-display-lg text-light-on-surface dark:text-dark-on-surface max-w-3xl text-balance" data-design-text-token="display-lg">
+          The campus marketplace built for students, by students.
+        </h1>
+        <p class="font-body text-body-lg text-light-on-surface-variant dark:text-dark-on-surface-variant max-w-2xl text-pretty" data-design-text-token="body-lg">
+          Buy and sell used hostel essentials, ED kits, mechanical aprons, and chemistry lab coats inside your college—verified with your .edu ID and settled in direct hostel chatrooms.
+        </p>
+
+        <div class="flex flex-wrap items-center justify-center gap-gutter-md pt-gutter-xs">
+          <a href="#hero-tabs-board" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded bg-light-primary dark:bg-dark-inverse-surface text-light-on-primary dark:text-dark-inverse-on-surface font-label text-label-lg hover:opacity-90 transition-opacity duration-state-change">
+            <span data-design-text-token="label-lg">Browse Marketplace</span>
+          </a>
+          <button type="button" id="hero-sell-btn" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-lg hover:bg-light-surface-container-highest dark:hover:bg-dark-surface-container-highest transition-colors duration-state-change cursor-pointer">
+            <span data-design-text-token="label-lg">Sell Your Stuff</span>
+          </button>
+        </div>
+
+        <!-- Interactive Tabbed Marketplace Preview -->
+        <div id="hero-tabs-board" data-component-id="tabs-horizontal" data-component-type="tabs" data-component-variant="horizontal" class="w-full mt-gutter-lg flex flex-col items-center gap-gutter-lg text-left">
+          <!-- Segmented Tab List -->
+          <div role="tablist" aria-label="Campus marketplace views" class="inline-flex flex-wrap items-center justify-center gap-gutter-xs p-gutter-xs rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant">
+            <button role="tab" id="tab-all" aria-selected="true" aria-controls="panel-all" tabindex="0" class="hero-tab px-gutter-md py-gutter-xs rounded-full bg-light-primary dark:bg-dark-inverse-surface text-light-on-primary dark:text-dark-inverse-on-surface font-label text-label-lg transition-colors duration-state-change cursor-pointer">
+              <span data-design-text-token="label-lg">All Listings</span>
+            </button>
+            <button role="tab" id="tab-hostel" aria-selected="false" aria-controls="panel-hostel" tabindex="-1" class="hero-tab px-gutter-md py-gutter-xs rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface font-label text-label-lg transition-colors duration-state-change cursor-pointer">
+              <span data-design-text-token="label-lg">Hostel Stuff</span>
+            </button>
+            <button role="tab" id="tab-gear" aria-selected="false" aria-controls="panel-gear" tabindex="-1" class="hero-tab px-gutter-md py-gutter-xs rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface font-label text-label-lg transition-colors duration-state-change cursor-pointer">
+              <span data-design-text-token="label-lg">ED Kits &amp; Lab Gear</span>
+            </button>
+            <button role="tab" id="tab-chat" aria-selected="false" aria-controls="panel-chat" tabindex="-1" class="hero-tab px-gutter-md py-gutter-xs rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface font-label text-label-lg transition-colors duration-state-change cursor-pointer">
+              <span data-design-text-token="label-lg">Campus Chatroom</span>
+            </button>
+          </div>
+
+          <!-- Panel 1: All Listings -->
+          <div role="tabpanel" id="panel-all" aria-labelledby="tab-all" tabindex="0" class="hero-panel w-full rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container-lowest border border-light-outline-variant dark:border-dark-outline-variant overflow-hidden">
+            <div class="px-gutter-lg py-gutter-md border-b border-light-outline-variant dark:border-dark-outline-variant flex flex-wrap items-center justify-between gap-gutter-md">
+              <div class="flex items-center gap-gutter-sm">
+                <span class="material-symbols-outlined text-dark-primary text-title-md" aria-hidden="true">storefront</span>
+                <span class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-md">Latest campus listings with student prices</span>
+              </div>
+              <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums" data-design-text-token="label-sm">8 ACTIVE TODAY • .EDU VERIFIED</span>
+            </div>
+
+            <div data-component-id="table-standard" data-component-type="table" data-component-variant="standard" class="w-full overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="border-b border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    <th scope="col" class="py-gutter-sm px-gutter-lg font-label text-label-sm"><span data-design-text-token="label-sm">ITEM &amp; SELLER</span></th>
+                    <th scope="col" class="py-gutter-sm px-gutter-md font-label text-label-sm"><span data-design-text-token="label-sm">CATEGORY</span></th>
+                    <th scope="col" class="py-gutter-sm px-gutter-md font-label text-label-sm"><span data-design-text-token="label-sm">PICKUP</span></th>
+                    <th scope="col" class="py-gutter-sm px-gutter-md font-label text-label-sm"><span data-design-text-token="label-sm">CONDITION</span></th>
+                    <th scope="col" class="py-gutter-sm px-gutter-md font-label text-label-sm text-right"><span data-design-text-token="label-sm">PRICE</span></th>
+                    <th scope="col" class="py-gutter-sm px-gutter-lg font-label text-label-sm text-right"><span data-design-text-token="label-sm">ACTION</span></th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-light-outline-variant dark:divide-dark-outline-variant">
+                  <tr class="hover:bg-light-surface-container dark:hover:bg-dark-surface-container-low transition-colors duration-state-change">
+                    <td class="py-gutter-sm px-gutter-lg">
+                      <div class="flex flex-col">
+                        <span class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-md">Omega Mini Drafter + Drawing Tube</span>
+                        <span class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-md">Rohan Kulkarni • 3rd Yr Mech</span>
+                      </div>
+                    </td>
+                    <td class="py-gutter-sm px-gutter-md">
+                      <span class="inline-flex items-center px-gutter-sm py-gutter-xs rounded bg-dark-surface-container-high text-dark-primary font-label text-label-sm" data-design-text-token="label-sm">ED Kits</span>
+                    </td>
+                    <td class="py-gutter-sm px-gutter-md font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-md">Hostel 4, Room 214</td>
+                    <td class="py-gutter-sm px-gutter-md font-label text-label-sm text-success" data-design-text-token="label-sm">Like New</td>
+                    <td class="py-gutter-sm px-gutter-md text-right font-label text-label-sm text-light-on-surface dark:text-dark-on-surface tabular-nums" data-design-text-token="label-sm">₹650</td>
+                    <td class="py-gutter-sm px-gutter-lg text-right">
+                      <button type="button" onclick="openChatFor(&#39;Omega Mini Drafter + Drawing Tube&#39;, &#39;Rohan Kulkarni&#39;, &#39;₹650&#39;)" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded bg-dark-surface-container-high border border-dark-outline-variant text-dark-on-surface hover:border-accent font-label text-label-sm cursor-pointer">
+                        <span data-design-text-token="label-sm">Chat Seller</span>
+                      </button>
+                    </td>
+                  </tr>
+                  <tr class="hover:bg-light-surface-container dark:hover:bg-dark-surface-container-low transition-colors duration-state-change">
+                    <td class="py-gutter-sm px-gutter-lg">
+                      <div class="flex flex-col">
+                        <span class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-md">Heavy-Duty Khaki Workshop Apron (L)</span>
+                        <span class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-md">Vikram Nair • 4th Yr Mech</span>
+                      </div>
+                    </td>
+                    <td class="py-gutter-sm px-gutter-md">
+                      <span class="inline-flex items-center px-gutter-sm py-gutter-xs rounded bg-dark-surface-container-high text-dark-tertiary font-label text-label-sm" data-design-text-token="label-sm">Mech Aprons</span>
+                    </td>
+                    <td class="py-gutter-sm px-gutter-md font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-md">Workshop Block</td>
+                    <td class="py-gutter-sm px-gutter-md font-label text-label-sm text-success" data-design-text-token="label-sm">Clean / Washed</td>
+                    <td class="py-gutter-sm px-gutter-md text-right font-label text-label-sm text-light-on-surface dark:text-dark-on-surface tabular-nums" data-design-text-token="label-sm">₹220</td>
+                    <td class="py-gutter-sm px-gutter-lg text-right">
+                      <button type="button" onclick="openChatFor(&#39;Heavy-Duty Khaki Workshop Apron (L)&#39;, &#39;Vikram Nair&#39;, &#39;₹220&#39;)" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded bg-dark-surface-container-high border border-dark-outline-variant text-dark-on-surface hover:border-accent font-label text-label-sm cursor-pointer">
+                        <span data-design-text-token="label-sm">Chat Seller</span>
+                      </button>
+                    </td>
+                  </tr>
+                  <tr class="hover:bg-light-surface-container dark:hover:bg-dark-surface-container-low transition-colors duration-state-change">
+                    <td class="py-gutter-sm px-gutter-lg">
+                      <div class="flex flex-col">
+                        <span class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-md">White Cotton Chemistry Lab Coat (M)</span>
+                        <span class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-md">Ananya Mehta • 2nd Yr ChemE</span>
+                      </div>
+                    </td>
+                    <td class="py-gutter-sm px-gutter-md">
+                      <span class="inline-flex items-center px-gutter-sm py-gutter-xs rounded bg-dark-surface-container-high text-dark-primary font-label text-label-sm" data-design-text-token="label-sm">Chem Lab Coats</span>
+                    </td>
+                    <td class="py-gutter-sm px-gutter-md font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-md">Girls Hostel 2</td>
+                    <td class="py-gutter-sm px-gutter-md font-label text-label-sm text-success" data-design-text-token="label-sm">Mint</td>
+                    <td class="py-gutter-sm px-gutter-md text-right font-label text-label-sm text-light-on-surface dark:text-dark-on-surface tabular-nums" data-design-text-token="label-sm">₹250</td>
+                    <td class="py-gutter-sm px-gutter-lg text-right">
+                      <button type="button" onclick="openChatFor(&#39;White Cotton Chemistry Lab Coat (M)&#39;, &#39;Ananya Mehta&#39;, &#39;₹250&#39;)" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded bg-dark-surface-container-high border border-dark-outline-variant text-dark-on-surface hover:border-accent font-label text-label-sm cursor-pointer">
+                        <span data-design-text-token="label-sm">Chat Seller</span>
+                      </button>
+                    </td>
+                  </tr>
+                  <tr class="hover:bg-light-surface-container dark:hover:bg-dark-surface-container-low transition-colors duration-state-change">
+                    <td class="py-gutter-sm px-gutter-lg">
+                      <div class="flex flex-col">
+                        <span class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-md">Prestige 1.5L Electric Kettle + Lamp</span>
+                        <span class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-md">Siddharth Rao • Final Yr CSE</span>
+                      </div>
+                    </td>
+                    <td class="py-gutter-sm px-gutter-md">
+                      <span class="inline-flex items-center px-gutter-sm py-gutter-xs rounded bg-dark-surface-container-high text-dark-secondary font-label text-label-sm" data-design-text-token="label-sm">Hostel Stuff</span>
+                    </td>
+                    <td class="py-gutter-sm px-gutter-md font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-md">Hostel 7, Wing B</td>
+                    <td class="py-gutter-sm px-gutter-md font-label text-label-sm text-warning" data-design-text-token="label-sm">Used 1 Yr</td>
+                    <td class="py-gutter-sm px-gutter-md text-right font-label text-label-sm text-light-on-surface dark:text-dark-on-surface tabular-nums" data-design-text-token="label-sm">₹550</td>
+                    <td class="py-gutter-sm px-gutter-lg text-right">
+                      <button type="button" onclick="openChatFor(&#39;Prestige 1.5L Electric Kettle + Lamp&#39;, &#39;Siddharth Rao&#39;, &#39;₹550&#39;)" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded bg-dark-surface-container-high border border-dark-outline-variant text-dark-on-surface hover:border-accent font-label text-label-sm cursor-pointer">
+                        <span data-design-text-token="label-sm">Chat Seller</span>
+                      </button>
+                    </td>
+                  </tr>
+                  <tr class="hover:bg-light-surface-container dark:hover:bg-dark-surface-container-low transition-colors duration-state-change">
+                    <td class="py-gutter-sm px-gutter-lg">
+                      <div class="flex flex-col">
+                        <span class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-md">Casio fx-991EX ClassWiz Calculator</span>
+                        <span class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-md">Priya Sharma • 3rd Yr ECE</span>
+                      </div>
+                    </td>
+                    <td class="py-gutter-sm px-gutter-md">
+                      <span class="inline-flex items-center px-gutter-sm py-gutter-xs rounded bg-dark-surface-container-high text-dark-on-surface-variant font-label text-label-sm" data-design-text-token="label-sm">Others</span>
+                    </td>
+                    <td class="py-gutter-sm px-gutter-md font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-md">Library Steps</td>
+                    <td class="py-gutter-sm px-gutter-md font-label text-label-sm text-success" data-design-text-token="label-sm">Like New</td>
+                    <td class="py-gutter-sm px-gutter-md text-right font-label text-label-sm text-light-on-surface dark:text-dark-on-surface tabular-nums" data-design-text-token="label-sm">₹700</td>
+                    <td class="py-gutter-sm px-gutter-lg text-right">
+                      <button type="button" onclick="openChatFor(&#39;Casio fx-991EX ClassWiz Calculator&#39;, &#39;Priya Sharma&#39;, &#39;₹700&#39;)" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded bg-dark-surface-container-high border border-dark-outline-variant text-dark-on-surface hover:border-accent font-label text-label-sm cursor-pointer">
+                        <span data-design-text-token="label-sm">Chat Seller</span>
+                      </button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Panel 2: Hostel Stuff -->
+          <div role="tabpanel" id="panel-hostel" aria-labelledby="tab-hostel" tabindex="0" hidden class="hero-panel w-full rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container-lowest border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg">
+            <div class="flex flex-wrap items-center justify-between gap-gutter-md mb-gutter-md">
+              <h3 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-lg">Hostel Stuff — Dorms &amp; Room Essentials</h3>
+              <span class="font-label text-label-sm text-dark-primary" data-design-text-token="label-sm">28 ITEMS NEAR YOU</span>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-gutter-md">
+              <div class="p-gutter-md rounded-md bg-dark-surface-container-low border border-dark-outline-variant flex flex-col justify-between gap-gutter-md">
+                <div>
+                  <span class="font-label text-label-sm text-dark-primary" data-design-text-token="label-sm">HOSTEL 7 • ₹550</span>
+                  <h4 class="font-title text-title-md text-dark-on-surface mt-gutter-xs" data-design-text-token="title-md">Prestige Electric Kettle + Study Lamp</h4>
+                  <p class="font-body text-body-md text-dark-on-surface-variant mt-gutter-xs" data-design-text-token="body-md">Both working cleanly, great for late-night exam prep.</p>
+                </div>
+                <button type="button" onclick="openChatFor(&#39;Prestige Electric Kettle + Study Lamp&#39;, &#39;Siddharth Rao&#39;, &#39;₹550&#39;)" class="w-full py-gutter-xs rounded bg-dark-surface-container-high border border-dark-outline-variant text-dark-on-surface font-label text-label-sm hover:border-accent cursor-pointer">
+                  <span data-design-text-token="label-sm">Chat Seller</span>
+                </button>
+              </div>
+              <div class="p-gutter-md rounded-md bg-dark-surface-container-low border border-dark-outline-variant flex flex-col justify-between gap-gutter-md">
+                <div>
+                  <span class="font-label text-label-sm text-dark-primary" data-design-text-token="label-sm">HOSTEL 2 • ₹1,100</span>
+                  <h4 class="font-title text-title-md text-dark-on-surface mt-gutter-xs" data-design-text-token="title-md">Foldable Study Table + Mattress</h4>
+                  <p class="font-body text-body-md text-dark-on-surface-variant mt-gutter-xs" data-design-text-token="body-md">Single-bed foam mattress with washable cover.</p>
+                </div>
+                <button type="button" onclick="openChatFor(&#39;Foldable Study Table + Mattress&#39;, &#39;Karan Verma&#39;, &#39;₹1,100&#39;)" class="w-full py-gutter-xs rounded bg-dark-surface-container-high border border-dark-outline-variant text-dark-on-surface font-label text-label-sm hover:border-accent cursor-pointer">
+                  <span data-design-text-token="label-sm">Chat Seller</span>
+                </button>
+              </div>
+              <div class="p-gutter-md rounded-md bg-dark-surface-container-low border border-dark-outline-variant flex flex-col justify-between gap-gutter-md">
+                <div>
+                  <span class="font-label text-label-sm text-dark-primary" data-design-text-token="label-sm">HOSTEL 5 • ₹300</span>
+                  <h4 class="font-title text-title-md text-dark-on-surface mt-gutter-xs" data-design-text-token="title-md">4-Socket Surge Protector + Bucket Set</h4>
+                  <p class="font-body text-body-md text-dark-on-surface-variant mt-gutter-xs" data-design-text-token="body-md">Moving out Friday, pickup anytime after 5 PM.</p>
+                </div>
+                <button type="button" onclick="openChatFor(&#39;4-Socket Surge Protector + Bucket Set&#39;, &#39;Meera Joshi&#39;, &#39;₹300&#39;)" class="w-full py-gutter-xs rounded bg-dark-surface-container-high border border-dark-outline-variant text-dark-on-surface font-label text-label-sm hover:border-accent cursor-pointer">
+                  <span data-design-text-token="label-sm">Chat Seller</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Panel 3: ED Kits & Lab Gear -->
+          <div role="tabpanel" id="panel-gear" aria-labelledby="tab-gear" tabindex="0" hidden class="hero-panel w-full rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container-lowest border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg">
+            <div class="flex flex-wrap items-center justify-between gap-gutter-md mb-gutter-md">
+              <h3 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-lg">ED Kits, Mechanical Aprons &amp; Chemistry Lab Coats</h3>
+              <span class="font-label text-label-sm text-success" data-design-text-token="label-sm">1ST &amp; 2ND YEAR ESSENTIALS</span>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-gutter-md">
+              <div class="p-gutter-md rounded-md bg-dark-surface-container-low border border-dark-outline-variant flex flex-col justify-between gap-gutter-md">
+                <div>
+                  <span class="font-label text-label-sm text-dark-primary" data-design-text-token="label-sm">ED KITS • ₹650</span>
+                  <h4 class="font-title text-title-md text-dark-on-surface mt-gutter-xs" data-design-text-token="title-md">Omega Mini Drafter + Roller Scale + Tube</h4>
+                  <p class="font-body text-body-md text-dark-on-surface-variant mt-gutter-xs" data-design-text-token="body-md">Includes compass box and A2 drawing clips.</p>
+                </div>
+                <button type="button" onclick="openChatFor(&#39;Omega Mini Drafter + Roller Scale + Tube&#39;, &#39;Rohan Kulkarni&#39;, &#39;₹650&#39;)" class="w-full py-gutter-xs rounded bg-dark-surface-container-high border border-dark-outline-variant text-dark-on-surface font-label text-label-sm hover:border-accent cursor-pointer">
+                  <span data-design-text-token="label-sm">Chat Seller</span>
+                </button>
+              </div>
+              <div class="p-gutter-md rounded-md bg-dark-surface-container-low border border-dark-outline-variant flex flex-col justify-between gap-gutter-md">
+                <div>
+                  <span class="font-label text-label-sm text-dark-tertiary" data-design-text-token="label-sm">MECH APRONS • ₹220</span>
+                  <h4 class="font-title text-title-md text-dark-on-surface mt-gutter-xs" data-design-text-token="title-md">Khaki Mechanical Workshop Apron (L)</h4>
+                  <p class="font-body text-body-md text-dark-on-surface-variant mt-gutter-xs" data-design-text-token="body-md">Mandatory for foundry and lathe practicals.</p>
+                </div>
+                <button type="button" onclick="openChatFor(&#39;Khaki Mechanical Workshop Apron (L)&#39;, &#39;Vikram Nair&#39;, &#39;₹220&#39;)" class="w-full py-gutter-xs rounded bg-dark-surface-container-high border border-dark-outline-variant text-dark-on-surface font-label text-label-sm hover:border-accent cursor-pointer">
+                  <span data-design-text-token="label-sm">Chat Seller</span>
+                </button>
+              </div>
+              <div class="p-gutter-md rounded-md bg-dark-surface-container-low border border-dark-outline-variant flex flex-col justify-between gap-gutter-md">
+                <div>
+                  <span class="font-label text-label-sm text-dark-primary" data-design-text-token="label-sm">CHEM LAB COATS • ₹250</span>
+                  <h4 class="font-title text-title-md text-dark-on-surface mt-gutter-xs" data-design-text-token="title-md">White Cotton Chemistry Lab Coat (M)</h4>
+                  <p class="font-body text-body-md text-dark-on-surface-variant mt-gutter-xs" data-design-text-token="body-md">Zero stains, freshly laundered, fits 5&#39;6&#34;–5&#39;10&#34;.</p>
+                </div>
+                <button type="button" onclick="openChatFor(&#39;White Cotton Chemistry Lab Coat (M)&#39;, &#39;Ananya Mehta&#39;, &#39;₹250&#39;)" class="w-full py-gutter-xs rounded bg-dark-surface-container-high border border-dark-outline-variant text-dark-on-surface font-label text-label-sm hover:border-accent cursor-pointer">
+                  <span data-design-text-token="label-sm">Chat Seller</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Panel 4: Campus Chatroom -->
+          <div role="tabpanel" id="panel-chat" aria-labelledby="tab-chat" tabindex="0" hidden class="hero-panel w-full rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container-lowest border border-light-outline-variant dark:border-dark-outline-variant overflow-hidden">
+            <div class="grid grid-cols-1 md:grid-cols-3">
+              <!-- Active Chat Threads Sidebar -->
+              <div class="border-b md:border-b-0 md:border-r border-dark-outline-variant p-gutter-md flex flex-col gap-gutter-sm bg-dark-surface-container-low">
+                <span class="font-label text-label-sm text-dark-on-surface-variant px-gutter-xs" data-design-text-token="label-sm">ACTIVE CHATROOMS</span>
+                <div class="p-gutter-sm rounded bg-dark-surface-container border border-accent flex flex-col gap-gutter-xs">
+                  <div class="flex items-center justify-between">
+                    <span id="chat-seller-name" class="font-title text-title-md text-dark-on-surface" data-design-text-token="title-md">Rohan Kulkarni</span>
+                    <span class="font-label text-label-sm text-success" data-design-text-token="label-sm">Online</span>
+                  </div>
+                  <span id="chat-item-label" class="font-body text-body-md text-dark-on-surface-variant" data-design-text-token="body-md">Omega Mini Drafter • ₹650</span>
+                </div>
+                <div class="p-gutter-sm rounded bg-dark-surface-container-lowest border border-dark-outline-variant flex flex-col gap-gutter-xs">
+                  <div class="flex items-center justify-between">
+                    <span class="font-title text-title-md text-dark-on-surface" data-design-text-token="title-md">Ananya Mehta</span>
+                    <span class="font-label text-label-sm text-dark-on-surface-variant tabular-nums" data-design-text-token="label-sm">12m</span>
+                  </div>
+                  <span class="font-body text-body-md text-dark-on-surface-variant" data-design-text-token="body-md">Chemistry Lab Coat (M) • ₹250</span>
+                </div>
+              </div>
+
+              <!-- Live Chat Window -->
+              <div class="md:col-span-2 flex flex-col justify-between p-gutter-md gap-gutter-md">
+                <div id="chat-messages" class="flex flex-col gap-gutter-sm min-h-48">
+                  <div class="self-start max-w-md p-gutter-sm rounded-md bg-dark-surface-container border border-dark-outline-variant">
+                    <p class="font-body text-body-md text-dark-on-surface" data-design-text-token="body-md">Hey! Yes, the drafter and sheet tube are still available. Both have zero cracks.</p>
+                    <span class="font-label text-label-sm text-dark-on-surface-variant mt-gutter-xs block tabular-nums" data-design-text-token="label-sm">10:14 AM • Hostel 4</span>
+                  </div>
+                  <div class="self-end max-w-md p-gutter-sm rounded-md bg-dark-primary-container text-dark-on-primary-container">
+                    <p class="font-body text-body-md" data-design-text-token="body-md">Awesome! Can we meet near the Main Canteen after the 11 AM lecture?</p>
+                    <span class="font-label text-label-sm opacity-80 mt-gutter-xs block tabular-nums" data-design-text-token="label-sm">10:15 AM • You</span>
+                  </div>
+                </div>
+
+                <!-- Quick Replies + Input -->
+                <div class="flex flex-col gap-gutter-sm pt-gutter-sm border-t border-dark-outline-variant">
+                  <div class="flex flex-wrap gap-gutter-xs">
+                    <button type="button" onclick="sendQuickChat(&#39;Is ₹600 okay if I pick it up today?&#39;)" class="px-gutter-sm py-gutter-xs rounded-full bg-dark-surface-container-high border border-dark-outline-variant text-dark-on-surface-variant hover:text-dark-on-surface font-label text-label-sm cursor-pointer">
+                      <span data-design-text-token="label-sm">Offer ₹600 today</span>
+                    </button>
+                    <button type="button" onclick="sendQuickChat(&#39;Meet at Central Library Steps at 4 PM?&#39;)" class="px-gutter-sm py-gutter-xs rounded-full bg-dark-surface-container-high border border-dark-outline-variant text-dark-on-surface-variant hover:text-dark-on-surface font-label text-label-sm cursor-pointer">
+                      <span data-design-text-token="label-sm">Meet at Library Steps</span>
+                    </button>
+                  </div>
+                  <form id="chat-form" class="flex items-center gap-gutter-sm">
+                    <input id="chat-input" type="text" placeholder="Message seller in campus chatroom..." class="flex-1 rounded bg-dark-surface-container border border-dark-outline-variant px-gutter-md py-gutter-xs text-body-md text-dark-on-surface placeholder:text-dark-on-surface-variant focus:border-accent focus:ring-0">
+                    <button type="submit" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded bg-dark-primary-container text-dark-on-primary-container font-label text-label-lg cursor-pointer">
+                      <span class="material-symbols-outlined text-title-md" aria-hidden="true">send</span>
+                      <span data-design-text-token="label-lg">Send</span>
+                    </button>
+                  </form>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Campus Clubs & Hostels Strip -->
+    <section class="py-10 border-y border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest">
+      <div class="max-w-6xl mx-auto px-gutter-lg flex flex-wrap items-center justify-center md:justify-between gap-gutter-lg text-light-on-surface-variant dark:text-dark-on-surface-variant">
+        <span class="font-headline text-title-md" data-design-text-token="title-md">Hostel 1 • Aryabhatta</span>
+        <span class="font-headline text-title-md" data-design-text-token="title-md">MechSoc</span>
+        <span class="font-headline text-title-md" data-design-text-token="title-md">ChemClub</span>
+        <span class="font-headline text-title-md" data-design-text-token="title-md">Hostel 7 • Tagore</span>
+        <span class="font-headline text-title-md" data-design-text-token="title-md">Robotics Lab</span>
+        <span class="font-headline text-title-md" data-design-text-token="title-md">Design Guild</span>
+        <span class="font-headline text-title-md" data-design-text-token="title-md">Girls Hostel 2</span>
+      </div>
+    </section>
+
+    <!-- FEATURE SECTION 1: BROWSE & DISCOVER -->
+    <section id="categories-section" class="py-20 px-gutter-lg">
+      <div class="max-w-6xl mx-auto flex flex-col gap-gutter-xl">
+        <div class="flex flex-col gap-gutter-sm max-w-2xl">
+          <span class="font-label text-label-sm text-dark-primary uppercase" data-design-text-token="label-sm">BROWSE &amp; FILTER</span>
+          <h2 class="font-headline text-headline-lg-mobile md:text-headline-lg text-light-on-surface dark:text-dark-on-surface text-balance" data-design-text-token="headline-lg">
+            Find what you need, right down the hall.
+          </h2>
+          <p class="font-body text-body-lg text-light-on-surface-variant dark:text-dark-on-surface-variant text-pretty" data-design-text-token="body-lg">
+            Filter by department, semester, or hostel block. No shipping fees, no waiting days for delivery, and no sketchy off-campus meetups.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-gutter-lg items-stretch">
+          <!-- Bento Card 1: Categories -->
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="h-full flex flex-col justify-between gap-gutter-lg p-gutter-lg rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant">
+            <div class="p-gutter-md rounded-md bg-dark-surface-container-lowest border border-dark-outline-variant flex flex-wrap gap-gutter-sm">
+              <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded bg-dark-surface-container-high text-dark-on-surface font-label text-label-sm" data-design-text-token="label-sm">
+                <span class="material-symbols-outlined text-body-md text-dark-primary" aria-hidden="true">bed</span> Hostel Stuff (28)
+              </span>
+              <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded bg-dark-surface-container-high text-dark-on-surface font-label text-label-sm" data-design-text-token="label-sm">
+                <span class="material-symbols-outlined text-body-md text-dark-primary" aria-hidden="true">architecture</span> ED Kits (19)
+              </span>
+              <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded bg-dark-surface-container-high text-dark-on-surface font-label text-label-sm" data-design-text-token="label-sm">
+                <span class="material-symbols-outlined text-body-md text-dark-tertiary" aria-hidden="true">precision_manufacturing</span> Mechanical Engg Aprons (14)
+              </span>
+              <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded bg-dark-surface-container-high text-dark-on-surface font-label text-label-sm" data-design-text-token="label-sm">
+                <span class="material-symbols-outlined text-body-md text-success" aria-hidden="true">science</span> Chemistry Lab Coats (22)
+              </span>
+              <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded bg-dark-surface-container-high text-dark-on-surface-variant font-label text-label-sm" data-design-text-token="label-sm">
+                <span class="material-symbols-outlined text-body-md" aria-hidden="true">category</span> Others (41)
+              </span>
+            </div>
+            <header class="flex flex-col gap-gutter-xs">
+              <h3 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-lg">Five campus-native categories</h3>
+              <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-md">Dedicated shelves for hostel stuff, ED kits, mechanical engg aprons, chemistry lab coats, and everything else from cycles to calculators.</p>
+            </header>
+          </article>
+
+          <!-- Bento Card 2: Hostel Proximity -->
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="h-full flex flex-col justify-between gap-gutter-lg p-gutter-lg rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant">
+            <div class="p-gutter-md rounded-md bg-dark-surface-container-lowest border border-dark-outline-variant flex flex-col gap-gutter-sm">
+              <div class="flex items-center justify-between py-gutter-xs border-b border-dark-outline-variant">
+                <span class="font-body text-body-md text-dark-on-surface" data-design-text-token="body-md">Hostel 4 • Wing A</span>
+                <span class="font-label text-label-sm text-success tabular-nums" data-design-text-token="label-sm">2 MIN WALK</span>
+              </div>
+              <div class="flex items-center justify-between py-gutter-xs border-b border-dark-outline-variant">
+                <span class="font-body text-body-md text-dark-on-surface" data-design-text-token="body-md">Central Library Steps</span>
+                <span class="font-label text-label-sm text-dark-primary tabular-nums" data-design-text-token="label-sm">5 MIN WALK</span>
+              </div>
+              <div class="flex items-center justify-between py-gutter-xs">
+                <span class="font-body text-body-md text-dark-on-surface" data-design-text-token="body-md">Mechanical Workshop Block</span>
+                <span class="font-label text-label-sm text-dark-on-surface-variant tabular-nums" data-design-text-token="label-sm">BETWEEN LABS</span>
+              </div>
+            </div>
+            <header class="flex flex-col gap-gutter-xs">
+              <h3 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-lg">Hostel-level pickup tags</h3>
+              <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-md">See which hostel block or academic building the seller is in before you message, so you can pick up between lectures.</p>
+            </header>
+          </article>
+
+          <!-- Bento Card 3: Price Transparency -->
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="h-full flex flex-col justify-between gap-gutter-lg p-gutter-lg rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant">
+            <div class="p-gutter-md rounded-md bg-dark-surface-container-lowest border border-dark-outline-variant flex items-center justify-between gap-gutter-md">
+              <div class="flex flex-col gap-gutter-xs">
+                <span class="font-label text-label-sm text-dark-on-surface-variant" data-design-text-token="label-sm">BOOKSTORE MRP</span>
+                <span class="font-headline text-headline-md text-dark-on-surface-variant line-through tabular-nums" data-design-text-token="headline-md">₹1,800</span>
+              </div>
+              <span class="material-symbols-outlined text-dark-primary" aria-hidden="true">arrow_forward</span>
+              <div class="flex flex-col gap-gutter-xs">
+                <span class="font-label text-label-sm text-success" data-design-text-token="label-sm">SENIOR PRICE (SAVE 64%)</span>
+                <span class="font-headline text-headline-md text-dark-on-surface tabular-nums" data-design-text-token="headline-md">₹650</span>
+              </div>
+            </div>
+            <header class="flex flex-col gap-gutter-xs">
+              <h3 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-lg">Half the price of the campus store</h3>
+              <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-md">First-year gear like ED kits and lab coats are barely used for one semester. Buy them at student-friendly prices.</p>
+            </header>
+          </article>
+
+          <!-- Bento Card 4: Student Login -->
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="h-full flex flex-col justify-between gap-gutter-lg p-gutter-lg rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant">
+            <div class="p-gutter-md rounded-md bg-dark-surface-container-lowest border border-dark-outline-variant flex items-center justify-between gap-gutter-md">
+              <div class="flex items-center gap-gutter-sm">
+                <span class="material-symbols-outlined text-success" aria-hidden="true">school</span>
+                <div class="flex flex-col">
+                  <span class="font-label text-label-sm text-dark-on-surface" data-design-text-token="label-sm">arjun.24bme@college.edu</span>
+                  <span class="font-body text-body-md text-dark-on-surface-variant" data-design-text-token="body-md">2nd Year • Mechanical Engg</span>
+                </div>
+              </div>
+              <span class="px-gutter-sm py-gutter-xs rounded-full bg-dark-surface-container-high text-success font-label text-label-sm" data-design-text-token="label-sm">VERIFIED</span>
+            </div>
+            <header class="flex flex-col gap-gutter-xs">
+              <h3 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-lg">Students-only .edu login</h3>
+              <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-md">Every buyer and seller authenticates with their official college email—keeping outsiders and spam bots out.</p>
+            </header>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- FEATURE SECTION 2: STUDENT SELLER FLOW -->
+    <section id="sell-section" class="py-20 px-gutter-lg border-t border-light-outline-variant dark:border-dark-outline-variant">
+      <div class="max-w-6xl mx-auto flex flex-col gap-gutter-xl">
+        <div class="flex flex-col gap-gutter-sm max-w-2xl">
+          <span class="font-label text-label-sm text-dark-primary uppercase" data-design-text-token="label-sm">SELL IN SECONDS</span>
+          <h2 class="font-headline text-headline-lg-mobile md:text-headline-lg text-light-on-surface dark:text-dark-on-surface text-balance" data-design-text-token="headline-lg">
+            List your old gear before semester ends.
+          </h2>
+          <p class="font-body text-body-lg text-light-on-surface-variant dark:text-dark-on-surface-variant text-pretty" data-design-text-token="body-lg">
+            Moving hostels or graduating? Post your items in under a minute and pass them straight to juniors who need them next week.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-gutter-lg items-stretch">
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="h-full flex flex-col justify-between gap-gutter-lg p-gutter-lg rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant">
+            <div class="p-gutter-md rounded-md bg-dark-surface-container-lowest border border-dark-outline-variant flex flex-col gap-gutter-sm">
+              <div class="flex items-center justify-between">
+                <span class="font-label text-label-sm text-dark-on-surface-variant" data-design-text-token="label-sm">NEW LISTING</span>
+                <span class="font-label text-label-sm text-dark-primary" data-design-text-token="label-sm">ZERO FEE</span>
+              </div>
+              <div class="grid grid-cols-2 gap-gutter-sm">
+                <div class="p-gutter-sm rounded bg-dark-surface-container border border-dark-outline-variant">
+                  <span class="font-label text-label-sm text-dark-on-surface-variant block" data-design-text-token="label-sm">CATEGORY</span>
+                  <span class="font-body text-body-md text-dark-on-surface" data-design-text-token="body-md">Chem Lab Coats</span>
+                </div>
+                <div class="p-gutter-sm rounded bg-dark-surface-container border border-dark-outline-variant">
+                  <span class="font-label text-label-sm text-dark-on-surface-variant block" data-design-text-token="label-sm">ASKING PRICE</span>
+                  <span class="font-body text-body-md text-dark-on-surface tabular-nums" data-design-text-token="body-md">₹250</span>
+                </div>
+              </div>
+            </div>
+            <header class="flex flex-col gap-gutter-xs">
+              <h3 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-lg">30-second listing composer</h3>
+              <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-md">Pick a category, add condition and hostel block, and go live immediately across campus.</p>
+            </header>
+          </article>
+
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="h-full flex flex-col justify-between gap-gutter-lg p-gutter-lg rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant">
+            <div class="p-gutter-md rounded-md bg-dark-surface-container-lowest border border-dark-outline-variant flex items-center justify-between">
+              <div class="flex flex-col gap-gutter-xs">
+                <span class="font-title text-title-md text-dark-on-surface" data-design-text-token="title-md">1st Year Mech Starter Pack</span>
+                <span class="font-body text-body-md text-dark-on-surface-variant" data-design-text-token="body-md">Mini Drafter + Khaki Apron + Safety Goggles</span>
+              </div>
+              <span class="px-gutter-sm py-gutter-xs rounded bg-dark-primary-container text-dark-on-primary-container font-label text-label-sm tabular-nums" data-design-text-token="label-sm">₹800 BUNDLE</span>
+            </div>
+            <header class="flex flex-col gap-gutter-xs">
+              <h3 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-lg">Bundle semester gear together</h3>
+              <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-md">Sell your apron, ED kit, and lab coat as one combo so incoming freshers can grab everything in one meetup.</p>
+            </header>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- FEATURE SECTION 3: CAMPUS CHATROOM -->
+    <section id="chatroom-section" class="py-20 px-gutter-lg border-t border-light-outline-variant dark:border-dark-outline-variant">
+      <div class="max-w-6xl mx-auto flex flex-col gap-gutter-xl">
+        <div class="flex flex-col gap-gutter-sm max-w-2xl">
+          <span class="font-label text-label-sm text-dark-primary uppercase" data-design-text-token="label-sm">CAMPUS CHATROOM</span>
+          <h2 class="font-headline text-headline-lg-mobile md:text-headline-lg text-light-on-surface dark:text-dark-on-surface text-balance" data-design-text-token="headline-lg">
+            Negotiate and meet up without sharing your number.
+          </h2>
+          <p class="font-body text-body-lg text-light-on-surface-variant dark:text-dark-on-surface-variant text-pretty" data-design-text-token="body-lg">
+            Every listing opens a direct campus chatroom. Ask for extra photos, agree on a fair price, and pick a safe campus meetup spot.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-gutter-lg items-stretch">
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="h-full flex flex-col justify-between gap-gutter-lg p-gutter-lg rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant">
+            <div class="p-gutter-md rounded-md bg-dark-surface-container-lowest border border-dark-outline-variant flex flex-col gap-gutter-sm">
+              <div class="self-start px-gutter-sm py-gutter-xs rounded bg-dark-surface-container text-dark-on-surface font-body text-body-md" data-design-text-token="body-md">
+                Hi! Is the Mechanical Apron size L still available?
+              </div>
+              <div class="self-end px-gutter-sm py-gutter-xs rounded bg-dark-primary-container text-dark-on-primary-container font-body text-body-md" data-design-text-token="body-md">
+                Yes! Clean and washed. Can hand it over at Workshop Block at 2 PM.
+              </div>
+            </div>
+            <header class="flex flex-col gap-gutter-xs">
+              <h3 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-lg">Item-linked buyer &amp; seller threads</h3>
+              <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-md">Each chatroom stays tied to the exact item and price, so sellers juggling multiple buyers never lose track.</p>
+            </header>
+          </article>
+
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="h-full flex flex-col justify-between gap-gutter-lg p-gutter-lg rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant">
+            <div class="p-gutter-md rounded-md bg-dark-surface-container-lowest border border-dark-outline-variant flex flex-wrap gap-gutter-sm">
+              <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-dark-surface-container-high border border-accent text-dark-on-surface font-label text-label-sm" data-design-text-token="label-sm">
+                <span class="material-symbols-outlined text-body-md text-dark-primary" aria-hidden="true">location_on</span> Main Canteen
+              </span>
+              <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-dark-surface-container-high border border-dark-outline-variant text-dark-on-surface-variant font-label text-label-sm" data-design-text-token="label-sm">
+                <span class="material-symbols-outlined text-body-md" aria-hidden="true">location_on</span> Central Library Steps
+              </span>
+              <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-dark-surface-container-high border border-dark-outline-variant text-dark-on-surface-variant font-label text-label-sm" data-design-text-token="label-sm">
+                <span class="material-symbols-outlined text-body-md" aria-hidden="true">location_on</span> Hostel 3 Gate
+              </span>
+            </div>
+            <header class="flex flex-col gap-gutter-xs">
+              <h3 class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-lg">One-tap campus meetup spots</h3>
+              <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-md">Drop a verified campus landmark right in the chatroom to inspect the item and pay via cash or UPI on the spot.</p>
+            </header>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- STUDENT STORIES / WALL OF LOVE -->
+    <section class="py-20 px-gutter-lg border-t border-light-outline-variant dark:border-dark-outline-variant">
+      <div class="max-w-6xl mx-auto flex flex-col gap-gutter-xl">
+        <div class="flex flex-col gap-gutter-sm max-w-2xl">
+          <h2 class="font-headline text-headline-lg-mobile md:text-headline-lg text-light-on-surface dark:text-dark-on-surface text-balance" data-design-text-token="headline-lg">
+            Trusted across every hostel and department.
+          </h2>
+          <p class="font-body text-body-lg text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-lg">
+            Built for the semester rush when everyone needs lab gear, dorm fans, and drawing boards at once.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-gutter-lg items-stretch">
+          <article class="h-full p-gutter-lg rounded-lg bg-dark-primary-container text-dark-on-primary-container flex flex-col justify-between gap-gutter-lg">
+            <p class="font-headline text-headline-md text-pretty" data-design-text-token="headline-md">
+              “Got my entire ED kit and mechanical workshop apron for ₹800 total in my first week—saved over ₹1,400 from the bookstore.”
+            </p>
+            <div class="flex flex-col">
+              <span class="font-title text-title-md" data-design-text-token="title-md">Aditya Deshmukh</span>
+              <span class="font-label text-label-sm" data-design-text-token="label-sm">1ST YR MECHANICAL • HOSTEL 1</span>
+            </div>
+          </article>
+
+          <article class="h-full p-gutter-lg rounded-lg bg-dark-surface-container-low border border-dark-outline-variant flex flex-col justify-between gap-gutter-lg">
+            <p class="font-body text-body-lg text-dark-on-surface text-pretty" data-design-text-token="body-lg">
+              “Before vacating Hostel 7, I listed my kettle, desk lamp, and two chemistry lab coats. Three juniors messaged in the chatroom within an hour.”
+            </p>
+            <div class="flex flex-col">
+              <span class="font-title text-title-md text-dark-on-surface" data-design-text-token="title-md">Neha Krishnan</span>
+              <span class="font-label text-label-sm text-dark-on-surface-variant" data-design-text-token="label-sm">FINAL YR CHEMICAL • GIRLS HOSTEL 2</span>
+            </div>
+          </article>
+
+          <article class="h-full p-gutter-lg rounded-lg bg-dark-surface-container-low border border-dark-outline-variant flex flex-col justify-between gap-gutter-lg">
+            <p class="font-body text-body-lg text-dark-on-surface text-pretty" data-design-text-token="body-lg">
+              “Way cleaner than digging through 400 WhatsApp group messages. You just filter by category, check the hostel block, and chat.”
+            </p>
+            <div class="flex flex-col">
+              <span class="font-title text-title-md text-dark-on-surface" data-design-text-token="title-md">Kabir Malhotra</span>
+              <span class="font-label text-label-sm text-dark-on-surface-variant" data-design-text-token="label-sm">3RD YR ECE • HOSTEL 5</span>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- TRUST & SAFETY SECTION -->
+    <section id="safety-section" class="py-20 px-gutter-lg border-t border-light-outline-variant dark:border-dark-outline-variant">
+      <div class="max-w-6xl mx-auto flex flex-col gap-gutter-xl">
+        <div class="flex flex-col gap-gutter-sm max-w-2xl">
+          <h2 class="font-headline text-headline-lg-mobile md:text-headline-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="headline-lg">
+            Verified where it counts.
+          </h2>
+          <p class="font-body text-body-lg text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-lg">
+            Designed around campus-only trust so buying and selling stays fast and safe.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-lg items-stretch">
+          <div class="h-full p-gutter-lg rounded-lg bg-dark-surface-container-low border border-dark-outline-variant flex flex-col gap-gutter-md">
+            <span class="material-symbols-outlined text-headline-md text-dark-primary" aria-hidden="true">verified</span>
+            <div class="flex flex-col gap-gutter-xs">
+              <h3 class="font-title text-title-md text-dark-on-surface" data-design-text-token="title-md">College ID Verified</h3>
+              <p class h3>
+              </p><p class="font-body text-body-md text-dark-on-surface-variant" data-design-text-token="body-md">Only students with an active @college.edu email can login, list, or chat.</p>
+            </div>
+          </div>
+
+          <div class="h-full p-gutter-lg rounded-lg bg-dark-surface-container-low border border-dark-outline-variant flex flex-col gap-gutter-md">
+            <span class="material-symbols-outlined text-headline-md text-success" aria-hidden="true">payments</span>
+            <div class="flex flex-col gap-gutter-xs">
+              <h3 class="font-title text-title-md text-dark-on-surface" data-design-text-token="title-md">Zero Commission</h3>
+              <p class="font-body text-body-md text-dark-on-surface-variant" data-design-text-token="body-md">Keep 100% of your sale price. Pay directly via cash or UPI at handoff.</p>
+            </div>
+          </div>
+
+          <div class="h-full p-gutter-lg rounded-lg bg-dark-surface-container-low border border-dark-outline-variant flex flex-col gap-gutter-md">
+            <span class="material-symbols-outlined text-headline-md text-dark-primary" aria-hidden="true">lock</span>
+            <div class="flex flex-col gap-gutter-xs">
+              <h3 class="font-title text-title-md text-dark-on-surface" data-design-text-token="title-md">Private Chatroom</h3>
+              <p class="font-body text-body-md text-dark-on-surface-variant" data-design-text-token="body-md">Coordinate pickup inside QuadMart without exposing your phone number.</p>
+            </div>
+          </div>
+
+          <div class="h-full p-gutter-lg rounded-lg bg-dark-surface-container-low border border-dark-outline-variant flex flex-col gap-gutter-md">
+            <span class="material-symbols-outlined text-headline-md text-dark-tertiary" aria-hidden="true">location_on</span>
+            <div class="flex flex-col gap-gutter-xs">
+              <h3 class="font-title text-title-md text-dark-on-surface" data-design-text-token="title-md">On-Campus Pickup</h3>
+              <p class="font-body text-body-md text-dark-on-surface-variant" data-design-text-token="body-md">Inspect every item in person at hostels, library steps, or the main canteen.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- BOTTOM CTA & DOTTED WORDMARK -->
+    <section class="pt-20 pb-12 px-gutter-lg border-t border-light-outline-variant dark:border-dark-outline-variant">
+      <div class="max-w-6xl mx-auto flex flex-col items-center text-center gap-gutter-lg">
+        <h2 class="font-headline text-headline-lg-mobile md:text-headline-lg text-light-on-surface dark:text-dark-on-surface max-w-2xl text-balance" data-design-text-token="headline-lg">
+          Semester starting or ending? Trade smarter on campus.
+        </h2>
+        <div class="flex flex-wrap items-center justify-center gap-gutter-md">
+          <button type="button" onclick="openModal(&#39;login-modal&#39;)" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded bg-light-primary dark:bg-dark-inverse-surface text-light-on-primary dark:text-dark-inverse-on-surface font-label text-label-lg hover:opacity-90 cursor-pointer">
+            <span data-design-text-token="label-lg">Log in with .edu</span>
+          </button>
+          <a href="#hero-tabs-board" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded bg-dark-surface-container-high border border-dark-outline-variant text-dark-on-surface font-label text-label-lg hover:bg-dark-surface-container-highest">
+            <span data-design-text-token="label-lg">Browse Listings</span>
+          </a>
+        </div>
+
+        <!-- Dotted Wordmark Banner -->
+        <div class="w-full mt-12 py-12 rounded-lg dotted-wordmark border border-dark-outline-variant flex items-center justify-center">
+          <span class="font-display text-display-lg-mobile md:text-display-lg text-dark-on-surface tracking-tight" data-design-text-token="display-lg">[Q] QuadMart</span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- FOOTER -->
+  <footer class="border-t border-light-outline-variant dark:border-dark-outline-variant py-12 px-gutter-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest">
+    <div class="max-w-6xl mx-auto grid grid-cols-2 md:grid-cols-5 gap-gutter-xl">
+      <div class="col-span-2 md:col-span-1 flex flex-col gap-gutter-sm">
+        <span class="font-headline text-title-lg text-dark-on-surface" data-design-text-token="title-lg">[Q] QuadMart</span>
+        <p class="font-body text-body-md text-dark-on-surface-variant" data-design-text-token="body-md">Internal college marketplace for verified student gear.</p>
+        <span class="font-label text-label-sm text-success" data-design-text-token="label-sm">● Campus Network Online</span>
+      </div>
+
+      <div class="flex flex-col gap-gutter-sm">
+        <span class="font-label text-label-sm text-dark-on-surface uppercase" data-design-text-token="label-sm">Categories</span>
+        <a href="#hero-tabs-board" class="font-body text-body-md text-dark-on-surface-variant hover:text-dark-on-surface" data-design-text-token="body-md">Hostel Stuff</a>
+        <a href="#hero-tabs-board" class="font-body text-body-md text-dark-on-surface-variant hover:text-dark-on-surface" data-design-text-token="body-md">ED Kits</a>
+        <a href="#hero-tabs-board" class="font-body text-body-md text-dark-on-surface-variant hover:text-dark-on-surface" data-design-text-token="body-md">Mechanical Engg Aprons</a>
+        <a href="#hero-tabs-board" class="font-body text-body-md text-dark-on-surface-variant hover:text-dark-on-surface" data-design-text-token="body-md">Chemistry Lab Coats</a>
+        <a href="#hero-tabs-board" class="font-body text-body-md text-dark-on-surface-variant hover:text-dark-on-surface" data-design-text-token="body-md">Others</a>
+      </div>
+
+      <div class="flex flex-col gap-gutter-sm">
+        <span class="font-label text-label-sm text-dark-on-surface uppercase" data-design-text-token="label-sm">Marketplace</span>
+        <a href="#marketplace-preview" class="font-body text-body-md text-dark-on-surface-variant hover:text-dark-on-surface" data-design-text-token="body-md">Browse All</a>
+        <a href="#sell-section" class="font-body text-body-md text-dark-on-surface-variant hover:text-dark-on-surface" data-design-text-token="body-md">Sell an Item</a>
+        <a href="#chatroom-section" class="font-body text-body-md text-dark-on-surface-variant hover:text-dark-on-surface" data-design-text-token="body-md">Campus Chatroom</a>
+      </div>
+
+      <div class="flex flex-col gap-gutter-sm">
+        <span class="font-label text-label-sm text-dark-on-surface uppercase" data-design-text-token="label-sm">Campus Spots</span>
+        <span class="font-body text-body-md text-dark-on-surface-variant" data-design-text-token="body-md">Hostels 1 – 8</span>
+        <span class="font-body text-body-md text-dark-on-surface-variant" data-design-text-token="body-md">Girls Hostels 1 &amp; 2</span>
+        <span class="font-body text-body-md text-dark-on-surface-variant" data-design-text-token="body-md">Central Library</span>
+        <span class="font-body text-body-md text-dark-on-surface-variant" data-design-text-token="body-md">Main Canteen</span>
+      </div>
+
+      <div class="flex flex-col gap-gutter-sm">
+        <span class="font-label text-label-sm text-dark-on-surface uppercase" data-design-text-token="label-sm">Trust &amp; Safety</span>
+        <a href="#safety-section" class="font-body text-body-md text-dark-on-surface-variant hover:text-dark-on-surface" data-design-text-token="body-md">.edu Verification</a>
+        <a href="#safety-section" class="font-body text-body-md text-dark-on-surface-variant hover:text-dark-on-surface" data-design-text-token="body-md">Meetup Guidelines</a>
+        <a href="#safety-section" class="font-body text-body-md text-dark-on-surface-variant hover:text-dark-on-surface" data-design-text-token="body-md">Report a Listing</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Interactive .edu Login Modal -->
+  <div id="login-modal" hidden class="fixed inset-0 z-50 flex items-center justify-center p-gutter-md bg-dark-surface-container-lowest/80 backdrop-blur-sm">
+    <div class="w-full max-w-md rounded-lg bg-dark-surface-container-low border border-dark-outline-variant p-gutter-lg flex flex-col gap-gutter-md">
+      <div class="flex items-center justify-between">
+        <h3 class="font-headline text-headline-md text-dark-on-surface" data-design-text-token="headline-md">Student .edu Login</h3>
+        <button type="button" onclick="closeModal(&#39;login-modal&#39;)" aria-label="Close login modal" class="w-8 h-8 rounded bg-dark-surface-container-high text-dark-on-surface flex items-center justify-center cursor-pointer">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">close</span>
+        </button>
+      </div>
+      <p class="font-body text-body-md text-dark-on-surface-variant" data-design-text-token="body-md">Enter your official college email to browse listings, post items, and unlock seller chatrooms.</p>
+      <form onsubmit="event.preventDefault(); closeModal(&#39;login-modal&#39;);" class="flex flex-col gap-gutter-md">
+        <div class="flex flex-col gap-gutter-xs">
+          <label for="edu-email" class="font-label text-label-sm text-dark-on-surface-variant" data-design-text-token="label-sm">COLLEGE EMAIL</label>
+          <input id="edu-email" type="email" required placeholder="you@college.edu" class="rounded bg-dark-surface-container border border-dark-outline-variant px-gutter-md py-gutter-xs text-body-md text-dark-on-surface">
+        </div>
+        <button type="submit" class="w-full py-gutter-sm rounded bg-dark-primary-container text-dark-on-primary-container font-label text-label-lg cursor-pointer">
+          <span data-design-text-token="label-lg">Continue with Campus ID</span>
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Interactive Quick-List Modal -->
+  <div id="sell-modal" hidden class="fixed inset-0 z-50 flex items-center justify-center p-gutter-md bg-dark-surface-container-lowest/80 backdrop-blur-sm">
+    <div class="w-full max-w-md rounded-lg bg-dark-surface-container-low border border-dark-outline-variant p-gutter-lg flex flex-col gap-gutter-md">
+      <div class="flex items-center justify-between">
+        <h3 class="font-headline text-headline-md text-dark-on-surface" data-design-text-token="headline-md">List an Item</h3>
+        <button type="button" onclick="closeModal(&#39;sell-modal&#39;)" aria-label="Close sell modal" class="w-8 h-8 rounded bg-dark-surface-container-high text-dark-on-surface flex items-center justify-center cursor-pointer">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">close</span>
+        </button>
+      </div>
+      <form onsubmit="event.preventDefault(); closeModal(&#39;sell-modal&#39;);" class="flex flex-col gap-gutter-md">
+        <div class="flex flex-col gap-gutter-xs">
+          <label for="sell-title" class="font-label text-label-sm text-dark-on-surface-variant" data-design-text-token="label-sm">ITEM NAME</label>
+          <input id="sell-title" type="text" required placeholder="e.g. Omega Mini Drafter" class="rounded bg-dark-surface-container border border-dark-outline-variant px-gutter-md py-gutter-xs text-body-md text-dark-on-surface">
+        </div>
+        <div class="grid grid-cols-2 gap-gutter-sm">
+          <div class="flex flex-col gap-gutter-xs">
+            <label for="sell-category" class="font-label text-label-sm text-dark-on-surface-variant" data-design-text-token="label-sm">CATEGORY</label>
+            <select id="sell-category" class="rounded bg-dark-surface-container border border-dark-outline-variant px-gutter-sm py-gutter-xs text-body-md text-dark-on-surface">
+              <option>Hostel Stuff</option>
+              <option>ED Kits</option>
+              <option>Mechanical Engg Aprons</option>
+              <option>Chemistry Lab Coats</option>
+              <option>Others</option>
+            </select>
+          </div>
+          <div class="flex flex-col gap-gutter-xs">
+            <label for="sell-price" class="font-label text-label-sm text-dark-on-surface-variant" data-design-text-token="label-sm">PRICE (₹)</label>
+            <input id="sell-price" type="number" required placeholder="500" class="rounded bg-dark-surface-container border border-dark-outline-variant px-gutter-sm py-gutter-xs text-body-md text-dark-on-surface tabular-nums">
+          </div>
+        </div>
+        <button type="submit" class="w-full py-gutter-sm rounded bg-dark-primary-container text-dark-on-primary-container font-label text-label-lg cursor-pointer">
+          <span data-design-text-token="label-lg">Publish Campus Listing</span>
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const tabs = document.querySelectorAll('.hero-tab');
+    const panels = document.querySelectorAll('.hero-panel');
+
+    function activateTab(targetId) {
+      tabs.forEach((tab) => {
+        const isTarget = tab.id === targetId;
+        tab.setAttribute('aria-selected', isTarget ? 'true' : 'false');
+        tab.setAttribute('tabindex', isTarget ? '0' : '-1');
+        if (isTarget) {
+          tab.classList.add('bg-light-primary', 'dark:bg-dark-inverse-surface', 'text-light-on-primary', 'dark:text-dark-inverse-on-surface');
+          tab.classList.remove('text-light-on-surface-variant', 'dark:text-dark-on-surface-variant');
+        } else {
+          tab.classList.remove('bg-light-primary', 'dark:bg-dark-inverse-surface', 'text-light-on-primary', 'dark:text-dark-inverse-on-surface');
+          tab.classList.add('text-light-on-surface-variant', 'dark:text-dark-on-surface-variant');
+        }
+      });
+
+      panels.forEach((panel) => {
+        const controlledBy = panel.getAttribute('aria-labelledby');
+        if (controlledBy === targetId) {
+          panel.removeAttribute('hidden');
+        } else {
+          panel.setAttribute('hidden', '');
+        }
+      });
+    }
+
+    tabs.forEach((tab) => {
+      tab.addEventListener('click', () => activateTab(tab.id));
+    });
+
+    function openChatFor(itemName, sellerName, price) {
+      const sellerEl = document.getElementById('chat-seller-name');
+      const itemEl = document.getElementById('chat-item-label');
+      if (sellerEl) sellerEl.textContent = sellerName;
+      if (itemEl) itemEl.textContent = itemName + ' • ' + price;
+      activateTab('tab-chat');
+    }
+
+    function sendQuickChat(text) {
+      const container = document.getElementById('chat-messages');
+      if (!container) return;
+      const bubble = document.createElement('div');
+      bubble.className = 'self-end max-w-md p-gutter-sm rounded-md bg-dark-primary-container text-dark-on-primary-container';
+      bubble.innerHTML = '<p class="font-body text-body-md"></p><span class="font-label text-label-sm opacity-80 mt-gutter-xs block tabular-nums">Just now • You</span>';
+      bubble.querySelector('p').textContent = text;
+      container.appendChild(bubble);
+    }
+
+    const chatForm = document.getElementById('chat-form');
+    if (chatForm) {
+      chatForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const input = document.getElementById('chat-input');
+        if (input && input.value.trim()) {
+          sendQuickChat(input.value.trim());
+          input.value = '';
+        }
+      });
+    }
+
+    function openModal(id) {
+      const el = document.getElementById(id);
+      if (el) el.removeAttribute('hidden');
+    }
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      if (el) el.setAttribute('hidden', '');
+    }
+
+    document.getElementById('open-login-btn')?.addEventListener('click', () => openModal('login-modal'));
+    document.getElementById('open-sell-btn')?.addEventListener('click', () => openModal('sell-modal'));
+    document.getElementById('hero-sell-btn')?.addEventListener('click', () => openModal('sell-modal'));
+  </script>
+
+
+</body></html>
