@@ -23,7 +23,7 @@ function renderAppAt(route: string) {
   );
 }
 
-describe('QuadMart Heritage Campus Marketplace', () => {
+describe('UniTrade Heritage Campus Marketplace', () => {
   beforeEach(() => {
     localStorage.clear();
     resetDemoState();
@@ -111,9 +111,9 @@ describe('QuadMart Heritage Campus Marketplace', () => {
 
   it('searches /browse, shows empty state, opens Inbox, and opens Admin console', async () => {
     resetDemoState();
-    const seeded = JSON.parse(localStorage.getItem('quadmart_demo_state_v1')!);
+    const seeded = JSON.parse(localStorage.getItem('unitrade_demo_state_v1')!);
     seeded.currentUserId = 'demo-student-1';
-    localStorage.setItem('quadmart_demo_state_v1', JSON.stringify(seeded));
+    localStorage.setItem('unitrade_demo_state_v1', JSON.stringify(seeded));
 
     renderAppAt('/browse');
 
@@ -145,9 +145,9 @@ describe('QuadMart Heritage Campus Marketplace', () => {
 
   it('allows admin user to open moderation console and inspect stats', async () => {
     resetDemoState();
-    const seeded = JSON.parse(localStorage.getItem('quadmart_demo_state_v1')!);
+    const seeded = JSON.parse(localStorage.getItem('unitrade_demo_state_v1')!);
     seeded.currentUserId = 'demo-student-1';
-    localStorage.setItem('quadmart_demo_state_v1', JSON.stringify(seeded));
+    localStorage.setItem('unitrade_demo_state_v1', JSON.stringify(seeded));
 
     renderAppAt('/admin');
 

@@ -91,8 +91,127 @@ export function LandingPage() {
 
           {/* Interactive Tabbed Live Marketplace Board */}
           <div id="hero-tabs-board" className="w-full mt-4 flex flex-col items-center gap-gutter-lg text-left">
-            {/*<div*/}
-        
+            <div
+              role="tablist"
+              aria-label="Campus marketplace views"
+              className="inline-flex flex-wrap items-center justify-center gap-1 p-1 rounded-full bg-dark-surface-container-low border border-dark-outline-variant"
+            >
+              {(
+                [
+                  { id: 'all', label: 'All Listings' },
+                  { id: 'hostel', label: 'Hostel & Furniture' },
+                  { id: 'gear', label: 'ED Kits & Lab Gear' },
+                  { id: 'books', label: 'Books & Electronics' },
+                  { id: 'chat', label: 'Campus Chatroom' },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === tab.id}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`px-4 py-1.5 rounded-full text-sm font-medium transition-colors duration-state-change ${
+                    activeTab === tab.id
+                      ? 'bg-dark-inverse-surface text-dark-inverse-on-surface'
+                      : 'text-dark-on-surface-variant hover:text-dark-on-surface'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Panel: All Listings Table */}
+            {activeTab === 'all' && (
+              <div className="w-full rounded-lg bg-dark-surface-container-lowest border border-dark-outline-variant overflow-hidden">
+                <div className="px-gutter-lg py-gutter-md border-b border-dark-outline-variant flex flex-wrap items-center justify-between gap-gutter-md">
+                  <div className="flex items-center gap-2">
+                    <Store className="w-4 h-4 text-dark-primary" aria-hidden="true" />
+                    <span className="font-title text-sm font-semibold text-dark-on-surface">
+                      Live campus listings — open to browse
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-4">
+                    <span className="font-mono text-xs text-dark-on-surface-variant tabular-nums">
+                      {totalCount} ACTIVE • @HERITAGEIT.EDU.IN
+                    </span>
+                    <Link
+                      to="/browse"
+                      className="font-mono text-xs text-dark-primary hover:underline"
+                    >
+                      View all →
+                    </Link>
+                  </div>
+                </div>
+
+                {isLoading ? (
+                  <div className="p-8 text-center font-mono text-xs text-dark-on-surface-variant">
+                    Loading live campus inventory...
+                  </div>
+                ) : (
+                  <div className="w-full overflow-x-auto">
+                    <table className="w-full text-left border-collapse">
+                      <thead>
+                        <tr className="border-b border-dark-outline-variant text-dark-on-surface-variant font-mono text-xs">
+                          <th scope="col" className="py-2.5 px-gutter-lg">ITEM & SELLER</th>
+                          <th scope="col" className="py-2.5 px-gutter-md">CATEGORY</th>
+                          <th scope="col" className="py-2.5 px-gutter-md">CONDITION</th>
+                          <th scope="col" className="py-2.5 px-gutter-md">POSTED</th>
+                          <th scope="col" className="py-2.5 px-gutter-md text-right">PRICE</th>
+                          <th scope="col" className="py-2.5 px-gutter-lg text-right">ACTION</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-dark-outline-variant">
+                        {allItems.slice(0, 6).map((item) => (
+                          <tr
+                            key={item.id}
+                            className="hover:bg-dark-surface-container-low transition-colors duration-state-change"
+                          >
+                            <td className="py-3 px-gutter-lg">
+                              <Link to={`/listings/${item.id}`} className="flex flex-col">
+                                <span className="font-title text-sm font-semibold text-dark-on-surface hover:text-dark-primary">
+                                  {item.title}
+                                </span>
+                                <span className="text-xs text-dark-on-surface-variant">
+                                  {item.seller_name} • {item.seller_academic_year}
+                                </span>
+                              </Link>
+                            </td>
+                            <td className="py-3 px-gutter-md">
+                              <Link
+                                to={`/category/${item.category_slug}`}
+                                className="inline-flex items-center px-2 py-0.5 rounded bg-dark-surface-container-high text-dark-primary font-mono text-xs"
+                              >
+                                {item.category_name}
+                              </Link>
+                            </td>
+                            <td className={`py-3 px-gutter-md font-mono text-xs ${conditionToneClass(item.condition)}`}>
+                              {conditionLabel(item.condition)}
+                            </td>
+                            <td className="py-3 px-gutter-md font-mono text-xs text-dark-on-surface-variant">
+                              {formatRelativeTime(item.created_at)}
+                            </td>
+                            <td className="py-3 px-gutter-md text-right font-mono text-sm font-semibold text-dark-on-surface tabular-nums">
+                              {formatInr(item.price_inr)}
+                            </td>
+                            <td className="py-3 px-gutter-lg text-right">
+                              <button
+                                type="button"
+                                onClick={() => handleBuyOrChat(item.id)}
+                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded bg-dark-surface-container-high border border-dark-outline-variant text-dark-on-surface hover:border-accent font-mono text-xs"
+                              >
+                                {isAuthenticated ? 'View / Chat' : 'View Item'}
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* Panels 2–4: Filtered Live Preview Cards */}
             {(activeTab === 'hostel' || activeTab === 'gear' || activeTab === 'books') && (
@@ -448,7 +567,7 @@ export function LandingPage() {
               <Lock className="w-6 h-6 text-dark-primary" aria-hidden="true" />
               <h3 className="font-title text-sm font-semibold">Private Chatroom</h3>
               <p className="text-xs text-dark-on-surface-variant">
-                Coordinate inside QuadMart without exposing your email or phone number.
+                Coordinate inside UniTrade without exposing your email or phone number.
               </p>
             </div>
             <div className="p-gutter-lg rounded-lg bg-dark-surface-container-low border border-dark-outline-variant flex flex-col gap-3">
@@ -485,7 +604,7 @@ export function LandingPage() {
 
           <div className="w-full mt-8 py-12 rounded-lg dotted-wordmark border border-dark-outline-variant flex items-center justify-center">
             <span className="font-display text-4xl sm:text-5xl font-bold text-dark-on-surface tracking-tight">
-              [Q] QuadMart
+              [U] UniTrade
             </span>
           </div>
         </div>
@@ -495,7 +614,7 @@ export function LandingPage() {
       <footer className="border-t border-dark-outline-variant py-12 px-gutter-md sm:px-gutter-lg bg-dark-surface-container-lowest">
         <div className="max-w-6xl mx-auto grid grid-cols-2 md:grid-cols-4 gap-8">
           <div className="col-span-2 md:col-span-1 flex flex-col gap-2">
-            <span className="font-headline text-lg font-semibold">[Q] QuadMart</span>
+            <span className="font-headline text-lg font-semibold">[U] UniTrade</span>
             <p className="text-xs text-dark-on-surface-variant">
               Heritage Institute of Technology peer-to-peer student marketplace.
             </p>

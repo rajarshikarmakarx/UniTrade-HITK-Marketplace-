@@ -3,61 +3,51 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, HTTPException, status
 
 from api.core.auth import AuthenticatedUser, get_current_active_user
-from api.core.supabase import SupabaseClient, get_supabase
+from api.core.db import Database, get_db
 from api.schemas.models import ReportCreateRequest
 
-router = APIRouter(prefix="/reports", tags=["reports"])
+router = APIRouter(tags=["reports"])
 
 
-@router.post("", status_code=status.HTTP_201_CREATED)
+@router.post("/reports", status_code=status.HTTP_201_CREATED)
 async def submit_report(
     payload: ReportCreateRequest,
     user: AuthenticatedUser = Depends(get_current_active_user),
-    db: SupabaseClient = Depends(get_supabase),
+    db: Database = Depends(get_db),
 ) -> dict:
-    # Verify target exists and prevent self-reporting
     if payload.target_type == "listing":
-        target = await db.select(
-            "listings",
-            params={"id": f"eq.{payload.target_id}", "select": "id,seller_id"},
-            single=True,
+        target = await db.fetch_one(
+            "SELECT id, seller_id FROM public.listings WHERE id = %s",
+            (payload.target_id,),
         )
         if not target:
             raise HTTPException(status_code=404, detail="Listing not found.")
-        if target["seller_id"] == user.id:
+        if str(target["seller_id"]) == user.id:
             raise HTTPException(
                 status_code=400, detail="You cannot report your own listing."
             )
     elif payload.target_type == "user":
         if payload.target_id == user.id:
             raise HTTPException(status_code=400, detail="You cannot report yourself.")
-        target = await db.select(
-            "profiles",
-            params={"id": f"eq.{payload.target_id}", "select": "id"},
-            single=True,
+        target = await db.fetch_one(
+            "SELECT id FROM public.users WHERE id = %s", (payload.target_id,)
         )
         if not target:
             raise HTTPException(status_code=404, detail="User not found.")
     elif payload.target_type == "conversation":
-        convo = await db.select(
-            "conversations",
-            params={"id": f"eq.{payload.target_id}", "select": "id,buyer_id,seller_id"},
-            single=True,
+        convo = await db.fetch_one(
+            "SELECT id, buyer_id, seller_id FROM public.conversations WHERE id = %s",
+            (payload.target_id,),
         )
-        if not convo or user.id not in (convo["buyer_id"], convo["seller_id"]):
+        if not convo or user.id not in (str(convo["buyer_id"]), str(convo["seller_id"])):
             raise HTTPException(status_code=404, detail="Conversation not found.")
 
-    # REP-3: One open report per reporter per target
-    existing = await db.select(
-        "reports",
-        params={
-            "reporter_id": f"eq.{user.id}",
-            "target_type": f"eq.{payload.target_type}",
-            "target_id": f"eq.{payload.target_id}",
-            "status": "eq.open",
-            "select": "id",
-        },
-        single=True,
+    existing = await db.fetch_one(
+        """
+        SELECT id FROM public.reports
+        WHERE reporter_id = %s AND target_type = %s AND target_id = %s AND status = 'open'
+        """,
+        (user.id, payload.target_type, payload.target_id),
     )
     if existing:
         raise HTTPException(
@@ -65,20 +55,54 @@ async def submit_report(
             detail="You already have an open report for this item.",
         )
 
-    inserted = await db.insert(
-        "reports",
-        {
-            "reporter_id": user.id,
-            "target_type": payload.target_type,
-            "target_id": payload.target_id,
-            "reason": payload.reason,
-            "notes": payload.notes.strip(),
-            "status": "open",
-        },
+    row = await db.fetch_one(
+        """
+        INSERT INTO public.reports (reporter_id, target_type, target_id, reason, notes, status)
+        VALUES (%s, %s, %s, %s, %s, 'open')
+        RETURNING id, status
+        """,
+        (
+            user.id,
+            payload.target_type,
+            payload.target_id,
+            payload.reason,
+            payload.notes.strip(),
+        ),
     )
-    row = inserted[0] if isinstance(inserted, list) else inserted
+    assert row is not None
     return {
         "report_id": row["id"],
         "status": row["status"],
         "message": "Report submitted for moderator review.",
     }
+
+
+@router.get("/notifications")
+async def list_notifications(
+    user: AuthenticatedUser = Depends(get_current_active_user),
+    db: Database = Depends(get_db),
+) -> dict:
+    rows = await db.fetch_all(
+        """
+        SELECT id, user_id, type, title, body, link, read_at, created_at
+        FROM public.notifications
+        WHERE user_id = %s
+        ORDER BY created_at DESC
+        LIMIT 20
+        """,
+        (user.id,),
+    )
+    return {"notifications": rows}
+
+
+@router.post("/notifications/{notification_id}/read")
+async def mark_notification_read(
+    notification_id: str,
+    user: AuthenticatedUser = Depends(get_current_active_user),
+    db: Database = Depends(get_db),
+) -> dict:
+    await db.execute(
+        "UPDATE public.notifications SET read_at = now() WHERE id = %s AND user_id = %s",
+        (notification_id, user.id),
+    )
+    return {"read": True}

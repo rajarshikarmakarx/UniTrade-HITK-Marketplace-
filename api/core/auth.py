@@ -1,34 +1,49 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
+import hashlib
 from typing import Any
 import jwt
 from fastapi import Depends, Header, HTTPException, status
 
 from api.core.config import Settings, get_settings
-from api.core.supabase import SupabaseClient, get_supabase
+from api.core.db import Database, get_db
 
 
 @dataclass
 class AuthenticatedUser:
     id: str
-    profile: dict[str, Any] | None
+    profile: dict[str, Any]
 
 
-def decode_supabase_jwt(token: str, settings: Settings) -> dict[str, Any]:
-    if not settings.supabase_jwt_secret:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="SUPABASE_JWT_SECRET is not configured.",
-        )
+def hash_secret(value: str) -> str:
+    return hashlib.sha256(value.encode("utf-8")).hexdigest()
+
+
+def create_access_token(user_id: str, settings: Settings) -> str:
+    now = datetime.now(timezone.utc)
+    exp = now + timedelta(minutes=settings.access_token_minutes)
+    return jwt.encode(
+        {
+            "sub": str(user_id),
+            "aud": "unitrade-student",
+            "iat": int(now.timestamp()),
+            "exp": int(exp.timestamp()),
+        },
+        settings.jwt_secret,
+        algorithm="HS256",
+    )
+
+
+def decode_access_token(token: str, settings: Settings) -> dict[str, Any]:
     try:
-        payload = jwt.decode(
+        return jwt.decode(
             token,
-            settings.supabase_jwt_secret,
+            settings.jwt_secret,
             algorithms=["HS256"],
-            audience="authenticated",
+            audience="unitrade-student",
         )
-        return payload
     except jwt.ExpiredSignatureError as exc:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -51,12 +66,12 @@ async def get_token_claims(
             detail="Missing bearer token.",
         )
     token = authorization.split(" ", 1)[1].strip()
-    return decode_supabase_jwt(token, settings)
+    return decode_access_token(token, settings)
 
 
 async def get_current_user_allow_incomplete(
     claims: dict[str, Any] = Depends(get_token_claims),
-    db: SupabaseClient = Depends(get_supabase),
+    db: Database = Depends(get_db),
 ) -> AuthenticatedUser:
     user_id = claims.get("sub")
     if not user_id:
@@ -64,21 +79,31 @@ async def get_current_user_allow_incomplete(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid token subject.",
         )
-    profile = await db.select(
-        "profiles",
-        params={"id": f"eq.{user_id}", "select": "*"},
-        single=True,
+    user = await db.fetch_one(
+        """
+        SELECT id, full_name, department, academic_year, avatar_url,
+               expected_graduation_year, reverify_required, is_admin,
+               status, suspended_reason, created_at, updated_at
+        FROM public.users
+        WHERE id = %s
+        """,
+        (user_id,),
     )
-    if profile and profile.get("status") == "suspended":
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="User account not found.",
+        )
+    if user.get("status") == "suspended":
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail={
                 "code": "ACCOUNT_SUSPENDED",
                 "message": "Your account has been suspended by a campus moderator.",
-                "reason": profile.get("suspended_reason") or "Policy violation",
+                "reason": user.get("suspended_reason") or "Policy violation",
             },
         )
-    if profile and profile.get("status") == "deactivated":
+    if user.get("status") == "deactivated":
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail={
@@ -86,13 +111,13 @@ async def get_current_user_allow_incomplete(
                 "message": "This account has been deactivated.",
             },
         )
-    return AuthenticatedUser(id=user_id, profile=profile)
+    return AuthenticatedUser(id=str(user["id"]), profile=user)
 
 
 async def get_current_active_user(
     user: AuthenticatedUser = Depends(get_current_user_allow_incomplete),
 ) -> AuthenticatedUser:
-    if not user.profile:
+    if not user.profile.get("full_name") or not user.profile.get("department") or not user.profile.get("academic_year"):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail={
@@ -114,7 +139,7 @@ async def get_current_active_user(
 async def require_admin(
     user: AuthenticatedUser = Depends(get_current_active_user),
 ) -> AuthenticatedUser:
-    if not user.profile or not user.profile.get("is_admin"):
+    if not user.profile.get("is_admin"):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Administrator access required.",

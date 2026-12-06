@@ -1,7 +1,12 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { isDemoMode, supabase } from '../lib/supabase';
-import { getConversations, getMyProfile, signOut } from '../lib/marketplaceApi';
+import { getStoredTokens, isDemoMode } from '../lib/authStorage';
+import {
+  createInboxWebSocketUrl,
+  getConversations,
+  getMyProfile,
+  signOut,
+} from '../lib/marketplaceApi';
 import type { Profile } from '../types/domain';
 
 interface AuthContextValue {
@@ -31,21 +36,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       if (isDemoMode) {
         const res = await getMyProfile();
-        // In demo mode, currentUserId might exist even before onboarding
-        const raw = localStorage.getItem('quadmart_demo_state_v1');
+        const raw = localStorage.getItem('unitrade_demo_state_v1');
         const parsed = raw ? (JSON.parse(raw) as { currentUserId?: string | null }) : {};
         setHasSession(Boolean(parsed.currentUserId));
         setOnboarded(res.onboarded);
         setProfile(res.profile);
       } else {
-        const { data } = await supabase!.auth.getSession();
-        if (!data.session) {
+        const { accessToken, refreshToken } = getStoredTokens();
+        if (!accessToken && !refreshToken) {
           setHasSession(false);
           setOnboarded(false);
           setProfile(null);
         } else {
-          setHasSession(true);
           const res = await getMyProfile();
+          setHasSession(true);
           setOnboarded(res.onboarded);
           setProfile(res.profile);
         }
@@ -54,9 +58,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const e = err as Error & { code?: string };
       if (e.code === 'ACCOUNT_SUSPENDED') {
         setSuspendedError(e.message);
-        setHasSession(false);
-        setProfile(null);
       }
+      setHasSession(false);
+      setProfile(null);
     } finally {
       setLoading(false);
     }
@@ -64,14 +68,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     void refreshAuth();
-    if (!isDemoMode && supabase) {
-      const { data: listener } = supabase.auth.onAuthStateChange(() => {
-        void refreshAuth();
-      });
-      return () => {
-        listener.subscription.unsubscribe();
-      };
-    }
   }, [refreshAuth]);
 
   const { data: conversations = [] } = useQuery({
@@ -81,21 +77,37 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     refetchInterval: isDemoMode ? 5000 : 30000,
   });
 
-  // Realtime unread updates when Supabase is connected
+  // WebSocket listener for live inbox unread updates & message broadcasts
   useEffect(() => {
-    if (isDemoMode || !supabase || !profile?.id) return;
-    const channel = supabase
-      .channel(`inbox-badge-${profile.id}`)
-      .on(
-        'postgres_changes',
-        { event: 'INSERT', schema: 'public', table: 'messages' },
-        () => {
-          void queryClient.invalidateQueries({ queryKey: ['conversations', profile.id] });
+    if (isDemoMode || !profile?.id) return;
+    const wsUrl = createInboxWebSocketUrl();
+    if (!wsUrl) return;
+    let ws: WebSocket | null = null;
+    try {
+      ws = new WebSocket(wsUrl);
+      ws.onmessage = (evt) => {
+        try {
+          const data = JSON.parse(evt.data as string) as {
+            type?: string;
+            conversation_id?: string;
+          };
+          if (data.type === 'message.created') {
+            void queryClient.invalidateQueries({ queryKey: ['conversations', profile.id] });
+            if (data.conversation_id) {
+              void queryClient.invalidateQueries({
+                queryKey: ['messages', data.conversation_id],
+              });
+            }
+          }
+        } catch {
+          // ignore malformed event
         }
-      )
-      .subscribe();
+      };
+    } catch {
+      // fallback to polling
+    }
     return () => {
-      void supabase!.removeChannel(channel);
+      ws?.close();
     };
   }, [profile?.id, queryClient]);
 

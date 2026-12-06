@@ -1,18 +1,17 @@
 from __future__ import annotations
 
-from datetime import datetime, timezone
+import json
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from api.core.auth import AuthenticatedUser, require_admin
-from api.core.supabase import SupabaseClient, get_supabase
-from api.routers.profile import sanitize_profile
+from api.core.db import Database, get_db
 from api.schemas.models import AdminReasonRequest, AdminResolveReportRequest
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
 
 async def _write_audit_log(
-    db: SupabaseClient,
+    db: Database,
     admin_id: str,
     action: str,
     target_type: str,
@@ -20,39 +19,41 @@ async def _write_audit_log(
     reason: str | None = None,
     metadata: dict | None = None,
 ) -> None:
-    await db.insert(
-        "admin_audit_log",
-        {
-            "admin_id": admin_id,
-            "action": action,
-            "target_type": target_type,
-            "target_id": target_id,
-            "reason": reason,
-            "metadata": metadata or {},
-        },
+    await db.execute(
+        """
+        INSERT INTO public.admin_audit_log (admin_id, action, target_type, target_id, reason, metadata)
+        VALUES (%s, %s, %s, %s, %s, %s::jsonb)
+        """,
+        (admin_id, action, target_type, target_id, reason, json.dumps(metadata or {})),
     )
 
 
 @router.get("/stats")
 async def get_admin_stats(
     _admin: AuthenticatedUser = Depends(require_admin),
-    db: SupabaseClient = Depends(get_supabase),
+    db: Database = Depends(get_db),
 ) -> dict:
-    total_users = await db.count("profiles", params={"select": "id"})
-    active_listings = await db.count(
-        "listings",
-        params={
-            "select": "id",
-            "status": "eq.available",
-            "moderation_status": "eq.visible",
-            "deleted_at": "is.null",
-        },
+    total_users = await db.fetch_val("SELECT count(*)::int FROM public.users") or 0
+    active_listings = (
+        await db.fetch_val(
+            """
+            SELECT count(*)::int FROM public.listings
+            WHERE status = 'available' AND moderation_status = 'visible' AND deleted_at IS NULL
+            """
+        )
+        or 0
     )
-    open_reports = await db.count(
-        "reports", params={"select": "id", "status": "eq.open"}
+    open_reports = (
+        await db.fetch_val(
+            "SELECT count(*)::int FROM public.reports WHERE status = 'open'"
+        )
+        or 0
     )
-    suspended_users = await db.count(
-        "profiles", params={"select": "id", "status": "eq.suspended"}
+    suspended_users = (
+        await db.fetch_val(
+            "SELECT count(*)::int FROM public.users WHERE status = 'suspended'"
+        )
+        or 0
     )
     return {
         "total_users": total_users,
@@ -67,18 +68,32 @@ async def list_admin_listings(
     q: str = Query(default=""),
     moderation_status: str = Query(default=""),
     _admin: AuthenticatedUser = Depends(require_admin),
-    db: SupabaseClient = Depends(get_supabase),
+    db: Database = Depends(get_db),
 ) -> dict:
-    params: dict[str, str] = {
-        "select": "id,seller_id,title,price_inr,condition,status,moderation_status,removed_reason,deleted_at,created_at,categories(name),profiles!listings_seller_id_fkey(id,full_name,department,academic_year,status)",
-        "order": "created_at.desc",
-        "limit": "100",
-    }
+    clauses = ["true"]
+    params: list[str] = []
     if moderation_status:
-        params["moderation_status"] = f"eq.{moderation_status}"
+        clauses.append("l.moderation_status = %s")
+        params.append(moderation_status)
     if q.strip():
-        params["title"] = f"ilike.*{q.strip()}*"
-    rows = await db.select("listings", params=params)
+        clauses.append("l.title ILIKE %s")
+        params.append(f"%{q.strip()}%")
+    where = " AND ".join(clauses)
+    rows = await db.fetch_all(
+        f"""
+        SELECT l.id, l.seller_id, l.title, l.price_inr, l.condition, l.status,
+               l.moderation_status, l.removed_reason, l.deleted_at, l.created_at,
+               c.name AS category_name,
+               u.full_name AS seller_name, u.department AS seller_department
+        FROM public.listings l
+        JOIN public.categories c ON c.id = l.category_id
+        JOIN public.users u ON u.id = l.seller_id
+        WHERE {where}
+        ORDER BY l.created_at DESC
+        LIMIT 100
+        """,
+        params,
+    )
     return {"listings": rows}
 
 
@@ -87,50 +102,87 @@ async def list_admin_users(
     q: str = Query(default=""),
     user_status: str = Query(default=""),
     _admin: AuthenticatedUser = Depends(require_admin),
-    db: SupabaseClient = Depends(get_supabase),
+    db: Database = Depends(get_db),
 ) -> dict:
-    params: dict[str, str] = {
-        "select": "id,full_name,department,academic_year,expected_graduation_year,is_admin,status,suspended_reason,reverify_required,created_at",
-        "order": "created_at.desc",
-        "limit": "100",
-    }
+    clauses = ["true"]
+    params: list[str] = []
     if user_status:
-        params["status"] = f"eq.{user_status}"
+        clauses.append("status = %s")
+        params.append(user_status)
     if q.strip():
-        params["full_name"] = f"ilike.*{q.strip()}*"
-    rows = await db.select("profiles", params=params)
-    return {"users": [sanitize_profile(r) | {"suspended_reason": r.get("suspended_reason")} for r in rows]}
+        clauses.append("full_name ILIKE %s")
+        params.append(f"%{q.strip()}%")
+    where = " AND ".join(clauses)
+    rows = await db.fetch_all(
+        f"""
+        SELECT id, full_name, department, academic_year, expected_graduation_year,
+               is_admin, status, suspended_reason, reverify_required, created_at
+        FROM public.users
+        WHERE {where}
+        ORDER BY created_at DESC
+        LIMIT 100
+        """,
+        params,
+    )
+    return {"users": rows}
 
 
 @router.get("/reports")
 async def list_admin_reports(
     report_status: str = Query(default=""),
     _admin: AuthenticatedUser = Depends(require_admin),
-    db: SupabaseClient = Depends(get_supabase),
+    db: Database = Depends(get_db),
 ) -> dict:
-    params: dict[str, str] = {
-        "select": "*,reporter:profiles!reports_reporter_id_fkey(id,full_name,department,academic_year)",
-        "order": "created_at.desc",
-        "limit": "100",
-    }
     if report_status:
-        params["status"] = f"eq.{report_status}"
-    rows = await db.select("reports", params=params)
-    return {"reports": rows}
+        rows = await db.fetch_all(
+            """
+            SELECT r.*, u.full_name AS reporter_name, u.department AS reporter_department, u.academic_year AS reporter_year
+            FROM public.reports r
+            JOIN public.users u ON u.id = r.reporter_id
+            WHERE r.status = %s
+            ORDER BY r.created_at DESC
+            LIMIT 100
+            """,
+            (report_status,),
+        )
+    else:
+        rows = await db.fetch_all(
+            """
+            SELECT r.*, u.full_name AS reporter_name, u.department AS reporter_department, u.academic_year AS reporter_year
+            FROM public.reports r
+            JOIN public.users u ON u.id = r.reporter_id
+            ORDER BY r.created_at DESC
+            LIMIT 100
+            """
+        )
+    formatted = [
+        {
+            **r,
+            "reporter": {
+                "id": r["reporter_id"],
+                "full_name": r.get("reporter_name") or "Student",
+                "department": r.get("reporter_department") or "",
+                "academic_year": r.get("reporter_year") or "1st Year",
+            },
+        }
+        for r in rows
+    ]
+    return {"reports": formatted}
 
 
 @router.get("/audit-logs")
 async def list_audit_logs(
     _admin: AuthenticatedUser = Depends(require_admin),
-    db: SupabaseClient = Depends(get_supabase),
+    db: Database = Depends(get_db),
 ) -> dict:
-    rows = await db.select(
-        "admin_audit_log",
-        params={
-            "select": "*,admin:profiles!admin_audit_log_admin_id_fkey(id,full_name)",
-            "order": "created_at.desc",
-            "limit": "100",
-        },
+    rows = await db.fetch_all(
+        """
+        SELECT a.*, u.full_name AS admin_name
+        FROM public.admin_audit_log a
+        JOIN public.users u ON u.id = a.admin_id
+        ORDER BY a.created_at DESC
+        LIMIT 100
+        """
     )
     return {"logs": rows}
 
@@ -140,33 +192,29 @@ async def remove_listing(
     listing_id: str,
     payload: AdminReasonRequest,
     admin: AuthenticatedUser = Depends(require_admin),
-    db: SupabaseClient = Depends(get_supabase),
+    db: Database = Depends(get_db),
 ) -> dict:
-    listing = await db.select(
-        "listings", params={"id": f"eq.{listing_id}", "select": "*"}, single=True
+    listing = await db.fetch_one(
+        "SELECT id, seller_id, title FROM public.listings WHERE id = %s",
+        (listing_id,),
     )
     if not listing:
         raise HTTPException(status_code=404, detail="Listing not found.")
 
-    await db.update(
-        "listings",
-        params={"id": f"eq.{listing_id}"},
-        payload={
-            "moderation_status": "removed",
-            "removed_reason": payload.reason.strip(),
-        },
+    await db.execute(
+        "UPDATE public.listings SET moderation_status = 'removed', removed_reason = %s WHERE id = %s",
+        (payload.reason.strip(), listing_id),
     )
 
-    # ADM-2: Notify seller in-app
-    await db.insert(
-        "notifications",
-        {
-            "user_id": listing["seller_id"],
-            "type": "listing_removed",
-            "title": "Listing removed by moderator",
-            "body": f'Your listing "{listing["title"]}" was removed: {payload.reason.strip()}',
-            "link": "/activity",
-        },
+    await db.execute(
+        """
+        INSERT INTO public.notifications (user_id, type, title, body, link)
+        VALUES (%s, 'listing_removed', 'Listing removed by moderator', %s, '/activity')
+        """,
+        (
+            listing["seller_id"],
+            f'Your listing "{listing["title"]}" was removed: {payload.reason.strip()}',
+        ),
     )
 
     await _write_audit_log(
@@ -176,7 +224,7 @@ async def remove_listing(
         target_type="listing",
         target_id=listing_id,
         reason=payload.reason.strip(),
-        metadata={"title": listing["title"], "seller_id": listing["seller_id"]},
+        metadata={"title": listing["title"], "seller_id": str(listing["seller_id"])},
     )
     return {"removed": True, "listing_id": listing_id}
 
@@ -186,23 +234,24 @@ async def suspend_user(
     user_id: str,
     payload: AdminReasonRequest,
     admin: AuthenticatedUser = Depends(require_admin),
-    db: SupabaseClient = Depends(get_supabase),
+    db: Database = Depends(get_db),
 ) -> dict:
     if user_id == admin.id:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="You cannot suspend your own administrator account.",
         )
-    target = await db.select(
-        "profiles", params={"id": f"eq.{user_id}", "select": "*"}, single=True
-    )
+    target = await db.fetch_one("SELECT id FROM public.users WHERE id = %s", (user_id,))
     if not target:
         raise HTTPException(status_code=404, detail="User not found.")
 
-    await db.update(
-        "profiles",
-        params={"id": f"eq.{user_id}"},
-        payload={"status": "suspended", "suspended_reason": payload.reason.strip()},
+    await db.execute(
+        "UPDATE public.users SET status = 'suspended', suspended_reason = %s WHERE id = %s",
+        (payload.reason.strip(), user_id),
+    )
+    await db.execute(
+        "UPDATE public.refresh_tokens SET revoked_at = now() WHERE user_id = %s",
+        (user_id,),
     )
     await _write_audit_log(
         db,
@@ -220,18 +269,15 @@ async def reinstate_user(
     user_id: str,
     payload: AdminReasonRequest,
     admin: AuthenticatedUser = Depends(require_admin),
-    db: SupabaseClient = Depends(get_supabase),
+    db: Database = Depends(get_db),
 ) -> dict:
-    target = await db.select(
-        "profiles", params={"id": f"eq.{user_id}", "select": "*"}, single=True
-    )
+    target = await db.fetch_one("SELECT id FROM public.users WHERE id = %s", (user_id,))
     if not target:
         raise HTTPException(status_code=404, detail="User not found.")
 
-    await db.update(
-        "profiles",
-        params={"id": f"eq.{user_id}"},
-        payload={"status": "active", "suspended_reason": None},
+    await db.execute(
+        "UPDATE public.users SET status = 'active', suspended_reason = NULL WHERE id = %s",
+        (user_id,),
     )
     await _write_audit_log(
         db,
@@ -249,10 +295,10 @@ async def resolve_report(
     report_id: str,
     payload: AdminResolveReportRequest,
     admin: AuthenticatedUser = Depends(require_admin),
-    db: SupabaseClient = Depends(get_supabase),
+    db: Database = Depends(get_db),
 ) -> dict:
-    report = await db.select(
-        "reports", params={"id": f"eq.{report_id}", "select": "*"}, single=True
+    report = await db.fetch_one(
+        "SELECT * FROM public.reports WHERE id = %s", (report_id,)
     )
     if not report:
         raise HTTPException(status_code=404, detail="Report not found.")
@@ -261,33 +307,33 @@ async def resolve_report(
 
     if payload.action == "remove_listing" and report["target_type"] == "listing":
         await remove_listing(
-            report["target_id"], AdminReasonRequest(reason=reason_text), admin, db
+            str(report["target_id"]), AdminReasonRequest(reason=reason_text), admin, db
         )
     elif payload.action == "suspend_user":
-        target_user_id = report["target_id"]
+        target_user_id = str(report["target_id"])
         if report["target_type"] == "listing":
-            listing = await db.select(
-                "listings",
-                params={"id": f"eq.{report['target_id']}", "select": "seller_id"},
-                single=True,
+            listing = await db.fetch_one(
+                "SELECT seller_id FROM public.listings WHERE id = %s",
+                (report["target_id"],),
             )
             if listing:
-                target_user_id = listing["seller_id"]
+                target_user_id = str(listing["seller_id"])
         if target_user_id and report["target_type"] in ("user", "listing"):
             await suspend_user(
                 target_user_id, AdminReasonRequest(reason=reason_text), admin, db
             )
 
-    now_iso = datetime.now(timezone.utc).isoformat()
-    updated = await db.update(
-        "reports",
-        params={"id": f"eq.{report_id}"},
-        payload={
-            "status": payload.status,
-            "resolved_by": admin.id,
-            "resolution_notes": payload.resolution_notes.strip(),
-            "resolved_at": now_iso,
-        },
+    updated = await db.fetch_one(
+        """
+        UPDATE public.reports
+        SET status = %s,
+            resolved_by = %s,
+            resolution_notes = %s,
+            resolved_at = now()
+        WHERE id = %s
+        RETURNING *
+        """,
+        (payload.status, admin.id, payload.resolution_notes.strip(), report_id),
     )
 
     await _write_audit_log(
@@ -299,18 +345,17 @@ async def resolve_report(
         reason=reason_text,
         metadata={"linked_action": payload.action},
     )
-    row = updated[0] if isinstance(updated, list) else updated
-    return {"report": row}
+    return {"report": updated}
 
 
 @router.get("/reports/{report_id}/conversation")
 async def view_reported_conversation(
     report_id: str,
     admin: AuthenticatedUser = Depends(require_admin),
-    db: SupabaseClient = Depends(get_supabase),
+    db: Database = Depends(get_db),
 ) -> dict:
-    report = await db.select(
-        "reports", params={"id": f"eq.{report_id}", "select": "*"}, single=True
+    report = await db.fetch_one(
+        "SELECT * FROM public.reports WHERE id = %s", (report_id,)
     )
     if not report:
         raise HTTPException(status_code=404, detail="Report not found.")
@@ -320,34 +365,30 @@ async def view_reported_conversation(
             detail="Reported chat inspection is only permitted for conversation reports.",
         )
 
-    convo = await db.select(
-        "conversations",
-        params={
-            "id": f"eq.{report['target_id']}",
-            "select": "*,listing:listings(id,title,price_inr),buyer:profiles!conversations_buyer_id_fkey(id,full_name,department,academic_year),seller:profiles!conversations_seller_id_fkey(id,full_name,department,academic_year)",
-        },
-        single=True,
+    convo = await db.fetch_one(
+        "SELECT * FROM public.conversations WHERE id = %s",
+        (report["target_id"],),
     )
     if not convo:
         raise HTTPException(status_code=404, detail="Conversation not found.")
 
-    messages = await db.select(
-        "messages",
-        params={
-            "conversation_id": f"eq.{report['target_id']}",
-            "select": "id,sender_id,body,created_at",
-            "order": "created_at.asc",
-            "limit": "200",
-        },
+    messages = await db.fetch_all(
+        """
+        SELECT id, sender_id, body, created_at
+        FROM public.messages
+        WHERE conversation_id = %s
+        ORDER BY created_at ASC
+        LIMIT 200
+        """,
+        (report["target_id"],),
     )
 
-    # ADM-8: Audit-log every admin read of a reported conversation
     await _write_audit_log(
         db,
         admin_id=admin.id,
         action="VIEW_REPORTED_CHAT",
         target_type="conversation",
-        target_id=report["target_id"],
+        target_id=str(report["target_id"]),
         reason=f"Inspection for report {report_id}",
         metadata={"report_id": report_id},
     )

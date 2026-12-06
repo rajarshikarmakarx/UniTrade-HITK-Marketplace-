@@ -31,7 +31,7 @@ export function ListingCard({ listing, isSaved, onToggleSave }: ListingCardProps
             />
           ) : (
             <div className="w-full h-full flex items-center justify-center font-mono text-xs text-dark-on-surface-variant">
-              [Q] NO PHOTO
+              [U] NO PHOTO
             </div>
           )}
           {listing.status === 'sold' && (

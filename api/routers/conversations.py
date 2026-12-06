@@ -1,26 +1,106 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import (
+    APIRouter,
+    Depends,
+    HTTPException,
+    Query,
+    WebSocket,
+    WebSocketDisconnect,
+    status,
+)
 
-from api.core.auth import AuthenticatedUser, get_current_active_user
+from api.core.auth import (
+    AuthenticatedUser,
+    decode_access_token,
+    get_current_active_user,
+)
+from api.core.config import Settings, get_settings
+from api.core.db import Database, get_db
 from api.core.rate_limit import enforce_rate_limit
-from api.core.supabase import SupabaseClient, get_supabase
+from api.core.ws import ws_manager
 from api.schemas.models import ConversationCreateRequest, MessageCreateRequest
 
-router = APIRouter(prefix="/conversations", tags=["conversations"])
+router = APIRouter(tags=["conversations"])
 
 
-@router.post("")
+@router.get("/conversations")
+async def list_conversations(
+    user: AuthenticatedUser = Depends(get_current_active_user),
+    db: Database = Depends(get_db),
+) -> dict:
+    rows = await db.fetch_all(
+        """
+        SELECT c.id, c.listing_id, c.buyer_id, c.seller_id,
+               c.last_message_at, c.last_message_preview,
+               c.buyer_last_read_at, c.seller_last_read_at, c.created_at,
+               l.title AS listing_title, l.price_inr AS listing_price_inr,
+               l.status AS listing_status, l.moderation_status AS listing_moderation_status,
+               l.deleted_at AS listing_deleted_at,
+               (SELECT coalesce(li.thumb_path, li.storage_path) FROM public.listing_images li WHERE li.listing_id = l.id ORDER BY li.position ASC LIMIT 1) AS listing_cover_url,
+               ou.id AS other_id, ou.full_name AS other_full_name,
+               ou.department AS other_department, ou.academic_year AS other_academic_year,
+               ou.avatar_url AS other_avatar_url, ou.status AS other_status,
+               (
+                 SELECT count(*) FROM public.messages m
+                 WHERE m.conversation_id = c.id
+                   AND m.sender_id <> %s
+                   AND m.created_at > CASE WHEN c.buyer_id = %s THEN c.buyer_last_read_at ELSE c.seller_last_read_at END
+               )::int AS unread_count
+        FROM public.conversations c
+        JOIN public.listings l ON l.id = c.listing_id
+        JOIN public.users ou ON ou.id = CASE WHEN c.buyer_id = %s THEN c.seller_id ELSE c.buyer_id END
+        WHERE c.buyer_id = %s OR c.seller_id = %s
+        ORDER BY coalesce(c.last_message_at, c.created_at) DESC
+        """,
+        (user.id, user.id, user.id, user.id, user.id),
+    )
+
+    conversations = [
+        {
+            "id": r["id"],
+            "listing_id": r["listing_id"],
+            "buyer_id": r["buyer_id"],
+            "seller_id": r["seller_id"],
+            "last_message_at": r["last_message_at"],
+            "last_message_preview": r["last_message_preview"],
+            "buyer_last_read_at": r["buyer_last_read_at"],
+            "seller_last_read_at": r["seller_last_read_at"],
+            "created_at": r["created_at"],
+            "unread_count": r["unread_count"],
+            "listing": {
+                "id": r["listing_id"],
+                "title": r["listing_title"],
+                "price_inr": r["listing_price_inr"],
+                "status": r["listing_status"],
+                "moderation_status": r["listing_moderation_status"],
+                "deleted_at": r["listing_deleted_at"],
+                "cover_url": r["listing_cover_url"],
+            },
+            "other_user": {
+                "id": r["other_id"],
+                "full_name": r["other_full_name"] or "Student",
+                "department": r["other_department"] or "",
+                "academic_year": r["other_academic_year"] or "1st Year",
+                "avatar_url": r["other_avatar_url"],
+                "status": r["other_status"],
+            },
+        }
+        for r in rows
+    ]
+    return {"conversations": conversations}
+
+
+@router.post("/conversations")
 async def get_or_create_conversation(
     payload: ConversationCreateRequest,
     user: AuthenticatedUser = Depends(get_current_active_user),
-    db: SupabaseClient = Depends(get_supabase),
+    db: Database = Depends(get_db),
 ) -> dict:
-    listing = await db.select(
-        "listings",
-        params={"id": f"eq.{payload.listing_id}", "select": "*"},
-        single=True,
+    listing = await db.fetch_one(
+        "SELECT * FROM public.listings WHERE id = %s",
+        (payload.listing_id,),
     )
     if (
         not listing
@@ -29,21 +109,15 @@ async def get_or_create_conversation(
     ):
         raise HTTPException(status_code=404, detail="Listing not found.")
 
-    if listing["seller_id"] == user.id:
+    if str(listing["seller_id"]) == user.id:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="You cannot start a conversation on your own listing.",
         )
 
-    # Check if conversation already exists (MSG-2 idempotency)
-    existing = await db.select(
-        "conversations",
-        params={
-            "listing_id": f"eq.{payload.listing_id}",
-            "buyer_id": f"eq.{user.id}",
-            "select": "*",
-        },
-        single=True,
+    existing = await db.fetch_one(
+        "SELECT * FROM public.conversations WHERE listing_id = %s AND buyer_id = %s",
+        (payload.listing_id, user.id),
     )
     if existing:
         return {"conversation": existing, "created": False}
@@ -54,10 +128,9 @@ async def get_or_create_conversation(
             detail="This item has been sold.",
         )
 
-    seller = await db.select(
-        "profiles",
-        params={"id": f"eq.{listing['seller_id']}", "select": "id,status"},
-        single=True,
+    seller = await db.fetch_one(
+        "SELECT id, status FROM public.users WHERE id = %s",
+        (listing["seller_id"],),
     )
     if not seller or seller.get("status") != "active":
         raise HTTPException(
@@ -65,31 +138,28 @@ async def get_or_create_conversation(
             detail="Seller account is currently unavailable.",
         )
 
-    inserted = await db.insert(
-        "conversations",
-        {
-            "listing_id": payload.listing_id,
-            "buyer_id": user.id,
-            "seller_id": listing["seller_id"],
-        },
-        upsert=True,
-        on_conflict="listing_id,buyer_id",
+    row = await db.fetch_one(
+        """
+        INSERT INTO public.conversations (listing_id, buyer_id, seller_id)
+        VALUES (%s, %s, %s)
+        ON CONFLICT (listing_id, buyer_id) DO UPDATE SET listing_id = EXCLUDED.listing_id
+        RETURNING *
+        """,
+        (payload.listing_id, user.id, listing["seller_id"]),
     )
-    row = inserted[0] if isinstance(inserted, list) else inserted
     return {"conversation": row, "created": True}
 
 
 async def _get_participant_conversation(
-    conversation_id: str, user_id: str, db: SupabaseClient
+    conversation_id: str, user_id: str, db: Database
 ) -> dict:
-    convo = await db.select(
-        "conversations",
-        params={"id": f"eq.{conversation_id}", "select": "*"},
-        single=True,
+    convo = await db.fetch_one(
+        "SELECT * FROM public.conversations WHERE id = %s",
+        (conversation_id,),
     )
     if not convo:
         raise HTTPException(status_code=404, detail="Conversation not found.")
-    if user_id not in (convo["buyer_id"], convo["seller_id"]):
+    if user_id not in (str(convo["buyer_id"]), str(convo["seller_id"])):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="You are not a participant in this conversation.",
@@ -97,22 +167,61 @@ async def _get_participant_conversation(
     return convo
 
 
-@router.post("/{conversation_id}/messages", status_code=status.HTTP_201_CREATED)
+@router.get("/conversations/{conversation_id}/messages")
+async def list_messages(
+    conversation_id: str,
+    before: str | None = Query(default=None),
+    limit: int = Query(default=50, ge=1, le=100),
+    user: AuthenticatedUser = Depends(get_current_active_user),
+    db: Database = Depends(get_db),
+) -> dict:
+    await _get_participant_conversation(conversation_id, user.id, db)
+
+    if before:
+        rows = await db.fetch_all(
+            """
+            SELECT id, conversation_id, sender_id, body, created_at
+            FROM public.messages
+            WHERE conversation_id = %s AND created_at < %s
+            ORDER BY created_at DESC
+            LIMIT %s
+            """,
+            (conversation_id, before, limit + 1),
+        )
+    else:
+        rows = await db.fetch_all(
+            """
+            SELECT id, conversation_id, sender_id, body, created_at
+            FROM public.messages
+            WHERE conversation_id = %s
+            ORDER BY created_at DESC
+            LIMIT %s
+            """,
+            (conversation_id, limit + 1),
+        )
+
+    has_more = len(rows) > limit
+    ordered = list(reversed(rows[:limit]))
+    return {"messages": ordered, "has_more": has_more}
+
+
+@router.post("/conversations/{conversation_id}/messages", status_code=status.HTTP_201_CREATED)
 async def send_message(
     conversation_id: str,
     payload: MessageCreateRequest,
     user: AuthenticatedUser = Depends(get_current_active_user),
-    db: SupabaseClient = Depends(get_supabase),
+    db: Database = Depends(get_db),
 ) -> dict:
     convo = await _get_participant_conversation(conversation_id, user.id, db)
 
     other_user_id = (
-        convo["seller_id"] if convo["buyer_id"] == user.id else convo["buyer_id"]
+        str(convo["seller_id"])
+        if str(convo["buyer_id"]) == user.id
+        else str(convo["buyer_id"])
     )
-    other_profile = await db.select(
-        "profiles",
-        params={"id": f"eq.{other_user_id}", "select": "id,status"},
-        single=True,
+    other_profile = await db.fetch_one(
+        "SELECT id, status FROM public.users WHERE id = %s",
+        (other_user_id,),
     )
     if not other_profile or other_profile.get("status") != "active":
         raise HTTPException(
@@ -128,34 +237,75 @@ async def send_message(
         error_message="You are sending messages too quickly. Please wait a moment.",
     )
 
-    inserted = await db.insert(
-        "messages",
+    msg = await db.fetch_one(
+        """
+        INSERT INTO public.messages (conversation_id, sender_id, body)
+        VALUES (%s, %s, %s)
+        RETURNING id, conversation_id, sender_id, body, created_at
+        """,
+        (conversation_id, user.id, payload.body),
+    )
+    assert msg is not None
+
+    # Push real-time message notification via WebSocket to both participants
+    await ws_manager.send_to_users(
+        [str(convo["buyer_id"]), str(convo["seller_id"])],
         {
-            "conversation_id": conversation_id,
-            "sender_id": user.id,
-            "body": payload.body,
+            "type": "message.created",
+            "conversation_id": str(conversation_id),
+            "message": {
+                "id": str(msg["id"]),
+                "conversation_id": str(msg["conversation_id"]),
+                "sender_id": str(msg["sender_id"]),
+                "body": msg["body"],
+                "created_at": msg["created_at"].isoformat()
+                if hasattr(msg["created_at"], "isoformat")
+                else str(msg["created_at"]),
+            },
         },
     )
-    msg = inserted[0] if isinstance(inserted, list) else inserted
     return {"message": msg}
 
 
-@router.post("/{conversation_id}/read")
+@router.post("/conversations/{conversation_id}/read")
 async def mark_conversation_read(
     conversation_id: str,
     user: AuthenticatedUser = Depends(get_current_active_user),
-    db: SupabaseClient = Depends(get_supabase),
+    db: Database = Depends(get_db),
 ) -> dict:
     convo = await _get_participant_conversation(conversation_id, user.id, db)
-    now_iso = datetime.now(timezone.utc).isoformat()
+    now_dt = datetime.now(timezone.utc)
     field = (
         "buyer_last_read_at"
-        if convo["buyer_id"] == user.id
+        if str(convo["buyer_id"]) == user.id
         else "seller_last_read_at"
     )
-    await db.update(
-        "conversations",
-        params={"id": f"eq.{conversation_id}"},
-        payload={field: now_iso},
+    await db.execute(
+        f"UPDATE public.conversations SET {field} = %s WHERE id = %s",
+        (now_dt, conversation_id),
     )
-    return {"conversation_id": conversation_id, "read_at": now_iso}
+    return {"conversation_id": conversation_id, "read_at": now_dt.isoformat()}
+
+
+@router.websocket("/ws/inbox")
+async def inbox_websocket(
+    websocket: WebSocket,
+    token: str = Query(default=""),
+    settings: Settings = Depends(get_settings),
+) -> None:
+    try:
+        claims = decode_access_token(token, settings)
+        user_id = str(claims["sub"])
+    except Exception:
+        await websocket.close(code=4401)
+        return
+
+    await ws_manager.connect(user_id, websocket)
+    try:
+        while True:
+            # Keep socket alive; ignore client pings
+            await websocket.receive_text()
+    except WebSocketDisconnect:
+        ws_manager.disconnect(user_id, websocket)
+    except Exception:
+        ws_manager.disconnect(user_id, websocket)

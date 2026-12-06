@@ -16,7 +16,7 @@ import { compressListingImage, type ProcessedImage } from '../../lib/imageCompre
 import { formatInr } from '../../lib/format';
 import { CONDITIONS, PROHIBITED_ITEMS, type ListingCondition } from '../../types/domain';
 
-const DRAFT_KEY = 'quadmart_sell_draft_v1';
+const DRAFT_KEY = 'unitrade_sell_draft_v1';
 
 const listingSchema = z.object({
   title: z.string().trim().min(5, 'Title must be at least 5 characters').max(80, 'Max 80 characters'),

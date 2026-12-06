@@ -1,8 +1,7 @@
 -- seed.sql
--- Reference seed script (safe to re-run).
--- Note: Student profiles correspond to auth.users IDs created via Supabase Auth.
--- To designate an initial campus moderator/admin after their first OTP login:
---   UPDATE public.profiles SET is_admin = true WHERE id = '<ADMIN_AUTH_USER_UUID>';
+-- Safe to re-run via psql.
+-- To designate an admin moderator after their first OTP login:
+--   UPDATE public.users SET is_admin = true WHERE email = 'moderator@heritageit.edu.in';
 
 INSERT INTO public.categories (name, slug, sort_order) VALUES
   ('Hostel Essentials', 'hostel-essentials', 1),

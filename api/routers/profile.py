@@ -8,7 +8,7 @@ from api.core.auth import (
     get_current_active_user,
     get_current_user_allow_incomplete,
 )
-from api.core.supabase import SupabaseClient, get_supabase
+from api.core.db import Database, get_db
 from api.schemas.models import (
     OnboardingRequest,
     ProfileUpdateRequest,
@@ -29,14 +29,13 @@ YEAR_REMAINING_MAP = {
 
 def compute_expected_graduation_year(academic_year: str, now: datetime | None = None) -> int:
     dt = now or datetime.now(timezone.utc)
-    # Academic cycle runs July -> May. Before June, 4th year graduates in current calendar year.
     offset = 0 if dt.month < 6 else 1
     remaining = YEAR_REMAINING_MAP[academic_year]
     return dt.year + remaining - 1 + offset
 
 
 def sanitize_profile(profile: dict) -> dict:
-    """Never expose any email or internal-only secret fields."""
+    """Never expose email or internal-only fields."""
     allowed_keys = {
         "id",
         "full_name",
@@ -50,14 +49,23 @@ def sanitize_profile(profile: dict) -> dict:
         "created_at",
         "updated_at",
     }
-    return {k: v for k, v in profile.items() if k in allowed_keys}
+    return {
+        k: (str(v) if k == "id" else v)
+        for k, v in profile.items()
+        if k in allowed_keys
+    }
 
 
 @router.get("/me")
 async def get_my_profile(
     user: AuthenticatedUser = Depends(get_current_user_allow_incomplete),
 ) -> dict:
-    if not user.profile:
+    onboarded = bool(
+        user.profile.get("full_name")
+        and user.profile.get("department")
+        and user.profile.get("academic_year")
+    )
+    if not onboarded:
         return {"onboarded": False, "profile": None}
     return {"onboarded": True, "profile": sanitize_profile(user.profile)}
 
@@ -66,29 +74,36 @@ async def get_my_profile(
 async def complete_onboarding(
     payload: OnboardingRequest,
     user: AuthenticatedUser = Depends(get_current_user_allow_incomplete),
-    db: SupabaseClient = Depends(get_supabase),
+    db: Database = Depends(get_db),
 ) -> dict:
-    if user.profile:
+    if user.profile.get("full_name") and user.profile.get("department") and user.profile.get("academic_year"):
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="Profile is already set up.",
         )
     grad_year = compute_expected_graduation_year(payload.academic_year)
-    inserted = await db.insert(
-        "profiles",
-        {
-            "id": user.id,
-            "full_name": payload.full_name,
-            "department": payload.department,
-            "academic_year": payload.academic_year,
-            "avatar_url": payload.avatar_url,
-            "expected_graduation_year": grad_year,
-            "reverify_required": False,
-            "is_admin": False,
-            "status": "active",
-        },
+    row = await db.fetch_one(
+        """
+        UPDATE public.users
+        SET full_name = %s,
+            department = %s,
+            academic_year = %s,
+            avatar_url = %s,
+            expected_graduation_year = %s,
+            reverify_required = false
+        WHERE id = %s
+        RETURNING *
+        """,
+        (
+            payload.full_name,
+            payload.department,
+            payload.academic_year,
+            payload.avatar_url,
+            grad_year,
+            user.id,
+        ),
     )
-    row = inserted[0] if isinstance(inserted, list) else inserted
+    assert row is not None
     return {"profile": sanitize_profile(row)}
 
 
@@ -96,21 +111,23 @@ async def complete_onboarding(
 async def update_profile(
     payload: ProfileUpdateRequest,
     user: AuthenticatedUser = Depends(get_current_active_user),
-    db: SupabaseClient = Depends(get_supabase),
+    db: Database = Depends(get_db),
 ) -> dict:
     updates = payload.model_dump(exclude_none=True)
     if not updates:
-        return {"profile": sanitize_profile(user.profile or {})}
+        return {"profile": sanitize_profile(user.profile)}
     if "academic_year" in updates:
         updates["expected_graduation_year"] = compute_expected_graduation_year(
             updates["academic_year"]
         )
-    updated = await db.update(
-        "profiles",
-        params={"id": f"eq.{user.id}"},
-        payload=updates,
+
+    set_clauses = ", ".join(f"{col} = %s" for col in updates.keys())
+    values = list(updates.values()) + [user.id]
+    row = await db.fetch_one(
+        f"UPDATE public.users SET {set_clauses} WHERE id = %s RETURNING *",
+        values,
     )
-    row = updated[0] if isinstance(updated, list) else updated
+    assert row is not None
     return {"profile": sanitize_profile(row)}
 
 
@@ -118,44 +135,47 @@ async def update_profile(
 async def reverify_enrolment(
     payload: ReverifyRequest,
     user: AuthenticatedUser = Depends(get_current_user_allow_incomplete),
-    db: SupabaseClient = Depends(get_supabase),
+    db: Database = Depends(get_db),
 ) -> dict:
-    if not user.profile:
-        raise HTTPException(status_code=404, detail="Profile not found.")
     grad_year = compute_expected_graduation_year(payload.academic_year)
-    updated = await db.update(
-        "profiles",
-        params={"id": f"eq.{user.id}"},
-        payload={
-            "academic_year": payload.academic_year,
-            "expected_graduation_year": grad_year,
-            "reverify_required": False,
-        },
+    row = await db.fetch_one(
+        """
+        UPDATE public.users
+        SET academic_year = %s,
+            expected_graduation_year = %s,
+            reverify_required = false
+        WHERE id = %s
+        RETURNING *
+        """,
+        (payload.academic_year, grad_year, user.id),
     )
-    row = updated[0] if isinstance(updated, list) else updated
+    if not row:
+        raise HTTPException(status_code=404, detail="Profile not found.")
     return {"profile": sanitize_profile(row)}
 
 
 @router.delete("")
 async def delete_my_account(
     user: AuthenticatedUser = Depends(get_current_user_allow_incomplete),
-    db: SupabaseClient = Depends(get_supabase),
+    db: Database = Depends(get_db),
 ) -> dict:
-    now_iso = datetime.now(timezone.utc).isoformat()
-    await db.update(
-        "listings",
-        params={"seller_id": f"eq.{user.id}", "deleted_at": "is.null"},
-        payload={"deleted_at": now_iso, "status": "sold"},
+    await db.execute(
+        "UPDATE public.listings SET deleted_at = now(), status = 'sold' WHERE seller_id = %s AND deleted_at IS NULL",
+        (user.id,),
     )
-    if user.profile:
-        await db.update(
-            "profiles",
-            params={"id": f"eq.{user.id}"},
-            payload={
-                "full_name": "Deleted Student",
-                "avatar_url": None,
-                "status": "deactivated",
-            },
-        )
-    await db.delete_auth_user(user.id)
+    await db.execute(
+        "UPDATE public.refresh_tokens SET revoked_at = now() WHERE user_id = %s",
+        (user.id,),
+    )
+    await db.execute(
+        """
+        UPDATE public.users
+        SET full_name = 'Deleted Student',
+            avatar_url = NULL,
+            email = %s,
+            status = 'deactivated'
+        WHERE id = %s
+        """,
+        (f"deleted+{user.id}@deleted.local", user.id),
+    )
     return {"deleted": True}

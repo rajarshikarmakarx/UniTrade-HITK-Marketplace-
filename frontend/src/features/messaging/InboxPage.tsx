@@ -19,7 +19,7 @@ import {
   sendMessage,
 } from '../../lib/marketplaceApi';
 import { formatInr, formatRelativeTime } from '../../lib/format';
-import { isDemoMode, supabase } from '../../lib/supabase';
+import { isDemoMode } from '../../lib/authStorage';
 import type { Message } from '../../types/domain';
 
 const QUICK_CHIPS = [
@@ -82,33 +82,15 @@ export function InboxPage() {
     return () => document.removeEventListener('visibilitychange', markIfVisible);
   }, [conversationId, latestPage?.messages.length, profile?.id, queryClient]);
 
-  // Supabase Realtime subscription + reconnect gap-refetch (PRD Section 9.6)
+  // Periodic backfill sync when chat is open (realtime push handled by AuthContext WebSocket)
   useEffect(() => {
-    if (isDemoMode || !supabase || !conversationId) return;
-    const channel = supabase
-      .channel(`room-${conversationId}`)
-      .on(
-        'postgres_changes',
-        {
-          event: 'INSERT',
-          schema: 'public',
-          table: 'messages',
-          filter: `conversation_id=eq.${conversationId}`,
-        },
-        () => {
-          void refetchMessages();
-          void queryClient.invalidateQueries({ queryKey: ['conversations', profile?.id] });
-        }
-      )
-      .subscribe((status) => {
-        if (status === 'SUBSCRIBED') {
-          void refetchMessages();
-        }
-      });
-
-    return () => {
-      void supabase!.removeChannel(channel);
+    if (isDemoMode || !conversationId) return;
+    const handleOnline = () => {
+      void refetchMessages();
+      void queryClient.invalidateQueries({ queryKey: ['conversations', profile?.id] });
     };
+    window.addEventListener('online', handleOnline);
+    return () => window.removeEventListener('online', handleOnline);
   }, [conversationId, profile?.id, queryClient, refetchMessages]);
 
   const combinedMessages = [
@@ -242,7 +224,7 @@ export function InboxPage() {
                         />
                       ) : (
                         <div className="w-full h-full flex items-center justify-center font-mono text-[10px] text-dark-on-surface-variant">
-                          [Q]
+                          [U]
                         </div>
                       )}
                     </div>

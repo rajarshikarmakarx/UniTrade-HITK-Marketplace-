@@ -1,0 +1,58 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-unitrade}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-unitrade_dev_pass}
+      POSTGRES_DB: ${POSTGRES_DB:-unitrade}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db/migrations/0001_initial_schema.sql:/docker-entrypoint-initdb.d/01_initial_schema.sql:ro
+      - ./db/migrations/0002_functions_and_triggers.sql:/docker-entrypoint-initdb.d/02_functions_and_triggers.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-unitrade} -d ${POSTGRES_DB:-unitrade}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: api/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-unitrade}:${POSTGRES_PASSWORD:-unitrade_dev_pass}@db:5432/${POSTGRES_DB:-unitrade}
+      JWT_SECRET: ${JWT_SECRET:-replace-with-a-strong-32-char-random-secret}
+      ACCESS_TOKEN_MINUTES: ${ACCESS_TOKEN_MINUTES:-30}
+      REFRESH_TOKEN_DAYS: ${REFRESH_TOKEN_DAYS:-30}
+      BREVO_API_KEY: ${BREVO_API_KEY:-}
+      BREVO_SENDER_EMAIL: ${BREVO_SENDER_EMAIL:-noreply@unitrade.campus}
+      BREVO_SENDER_NAME: ${BREVO_SENDER_NAME:-UniTrade Campus Marketplace}
+      ALLOW_DEV_OTP_LOG: ${ALLOW_DEV_OTP_LOG:-false}
+      ALLOWED_EMAIL_DOMAINS: ${ALLOWED_EMAIL_DOMAINS:-heritageit.edu.in}
+      CRON_SECRET: ${CRON_SECRET:-replace-with-strong-random-secret}
+      UPLOAD_DIR: /app/uploads
+    ports:
+      - "8000:8000"
+    volumes:
+      - uploads_data:/app/uploads
+
+  web:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "80:80"
+
+volumes:
+  pgdata:
+  uploads_data:

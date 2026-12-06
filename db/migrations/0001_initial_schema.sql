@@ -1,19 +1,20 @@
 -- 0001_initial_schema.sql
--- College Marketplace (QuadMart) MVP Schema
+-- UniTrade Campus Marketplace PostgreSQL Schema (Pure Postgres, no Supabase)
 
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
 
--- 1. Profiles (1-to-1 with auth.users; email is NEVER stored here)
-CREATE TABLE IF NOT EXISTS public.profiles (
-  id uuid PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
-  full_name text NOT NULL CHECK (char_length(trim(full_name)) BETWEEN 2 AND 80),
-  department text NOT NULL CHECK (char_length(trim(department)) BETWEEN 2 AND 80),
-  academic_year text NOT NULL CHECK (
-    academic_year IN ('1st Year', '2nd Year', '3rd Year', '4th Year', '5th Year', 'Postgraduate')
+-- 1. Users (email is strictly internal/server-side and never exposed in public/seller DTOs)
+CREATE TABLE IF NOT EXISTS public.users (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  email text NOT NULL UNIQUE,
+  full_name text CHECK (full_name IS NULL OR char_length(trim(full_name)) BETWEEN 2 AND 80),
+  department text CHECK (department IS NULL OR char_length(trim(department)) BETWEEN 2 AND 80),
+  academic_year text CHECK (
+    academic_year IS NULL OR academic_year IN ('1st Year', '2nd Year', '3rd Year', '4th Year', '5th Year', 'Postgraduate')
   ),
   avatar_url text,
-  expected_graduation_year integer NOT NULL CHECK (expected_graduation_year BETWEEN 2024 AND 2100),
+  expected_graduation_year integer CHECK (expected_graduation_year IS NULL OR expected_graduation_year BETWEEN 2024 AND 2100),
   reverify_required boolean NOT NULL DEFAULT false,
   is_admin boolean NOT NULL DEFAULT false,
   status text NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'suspended', 'deactivated')),
@@ -22,7 +23,34 @@ CREATE TABLE IF NOT EXISTS public.profiles (
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 
--- 2. Categories (seeded with the 8 PRD categories)
+CREATE INDEX IF NOT EXISTS idx_users_email ON public.users (email);
+
+-- 2. OTP Codes (10-minute expiry, single use, max 5 verification attempts)
+CREATE TABLE IF NOT EXISTS public.otp_codes (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  email text NOT NULL,
+  code_hash text NOT NULL,
+  attempts integer NOT NULL DEFAULT 0,
+  expires_at timestamptz NOT NULL,
+  consumed_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_otp_codes_email_created ON public.otp_codes (email, created_at DESC);
+
+-- 3. Refresh Tokens (persistent sessions & logout revocation)
+CREATE TABLE IF NOT EXISTS public.refresh_tokens (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+  token_hash text NOT NULL UNIQUE,
+  expires_at timestamptz NOT NULL,
+  revoked_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_refresh_tokens_user ON public.refresh_tokens (user_id);
+
+-- 4. Categories (8 seeded campus categories)
 CREATE TABLE IF NOT EXISTS public.categories (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   name text NOT NULL UNIQUE,
@@ -41,10 +69,10 @@ INSERT INTO public.categories (name, slug, sort_order) VALUES
   ('Miscellaneous', 'miscellaneous', 8)
 ON CONFLICT (slug) DO UPDATE SET name = EXCLUDED.name, sort_order = EXCLUDED.sort_order;
 
--- 3. Listings
+-- 5. Listings
 CREATE TABLE IF NOT EXISTS public.listings (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  seller_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+  seller_id uuid NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
   category_id uuid NOT NULL REFERENCES public.categories(id),
   title text NOT NULL CHECK (char_length(trim(title)) BETWEEN 5 AND 80),
   description text NOT NULL DEFAULT '' CHECK (char_length(description) <= 1000),
@@ -80,7 +108,7 @@ CREATE INDEX IF NOT EXISTS idx_listings_search_vector
 CREATE INDEX IF NOT EXISTS idx_listings_title_trgm
   ON public.listings USING GIN (title gin_trgm_ops);
 
--- 4. Listing Images (1 to 6 photos per listing)
+-- 6. Listing Images (1 to 6 photos per listing)
 CREATE TABLE IF NOT EXISTS public.listing_images (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   listing_id uuid NOT NULL REFERENCES public.listings(id) ON DELETE CASCADE,
@@ -94,12 +122,12 @@ CREATE TABLE IF NOT EXISTS public.listing_images (
 CREATE INDEX IF NOT EXISTS idx_listing_images_listing
   ON public.listing_images (listing_id, position ASC);
 
--- 5. Conversations (one per buyer per listing)
+-- 7. Conversations (one per buyer per listing)
 CREATE TABLE IF NOT EXISTS public.conversations (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   listing_id uuid NOT NULL REFERENCES public.listings(id) ON DELETE CASCADE,
-  buyer_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
-  seller_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+  buyer_id uuid NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+  seller_id uuid NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
   last_message_at timestamptz,
   last_message_preview text,
   buyer_last_read_at timestamptz NOT NULL DEFAULT now(),
@@ -115,11 +143,11 @@ CREATE INDEX IF NOT EXISTS idx_conversations_buyer
 CREATE INDEX IF NOT EXISTS idx_conversations_seller
   ON public.conversations (seller_id, last_message_at DESC NULLS LAST);
 
--- 6. Messages
+-- 8. Messages
 CREATE TABLE IF NOT EXISTS public.messages (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   conversation_id uuid NOT NULL REFERENCES public.conversations(id) ON DELETE CASCADE,
-  sender_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+  sender_id uuid NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
   body text NOT NULL CHECK (char_length(trim(body)) BETWEEN 1 AND 1000),
   created_at timestamptz NOT NULL DEFAULT now()
 );
@@ -127,18 +155,18 @@ CREATE TABLE IF NOT EXISTS public.messages (
 CREATE INDEX IF NOT EXISTS idx_messages_conversation_created
   ON public.messages (conversation_id, created_at DESC);
 
--- 7. Saved Listings
+-- 9. Saved Listings
 CREATE TABLE IF NOT EXISTS public.saved_listings (
-  user_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+  user_id uuid NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
   listing_id uuid NOT NULL REFERENCES public.listings(id) ON DELETE CASCADE,
   created_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (user_id, listing_id)
 );
 
--- 8. Reports
+-- 10. Reports
 CREATE TABLE IF NOT EXISTS public.reports (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  reporter_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+  reporter_id uuid NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
   target_type text NOT NULL CHECK (target_type IN ('listing', 'user', 'conversation')),
   target_id uuid NOT NULL,
   reason text NOT NULL CHECK (
@@ -146,7 +174,7 @@ CREATE TABLE IF NOT EXISTS public.reports (
   ),
   notes text DEFAULT '' CHECK (char_length(coalesce(notes, '')) <= 500),
   status text NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'resolved', 'dismissed')),
-  resolved_by uuid REFERENCES public.profiles(id),
+  resolved_by uuid REFERENCES public.users(id),
   resolution_notes text CHECK (char_length(coalesce(resolution_notes, '')) <= 500),
   created_at timestamptz NOT NULL DEFAULT now(),
   resolved_at timestamptz
@@ -159,10 +187,10 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_reports_unique_open
 CREATE INDEX IF NOT EXISTS idx_reports_status_created
   ON public.reports (status, created_at DESC);
 
--- 9. Immutable Admin Audit Log
+-- 11. Immutable Admin Audit Log
 CREATE TABLE IF NOT EXISTS public.admin_audit_log (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  admin_id uuid NOT NULL REFERENCES public.profiles(id),
+  admin_id uuid NOT NULL REFERENCES public.users(id),
   action text NOT NULL,
   target_type text NOT NULL,
   target_id uuid NOT NULL,
@@ -174,10 +202,10 @@ CREATE TABLE IF NOT EXISTS public.admin_audit_log (
 CREATE INDEX IF NOT EXISTS idx_audit_log_created
   ON public.admin_audit_log (created_at DESC);
 
--- 10. In-App Notifications (e.g. listing removed by moderator, 90-day expiry warning)
+-- 12. In-App Notifications
 CREATE TABLE IF NOT EXISTS public.notifications (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+  user_id uuid NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
   type text NOT NULL,
   title text NOT NULL,
   body text NOT NULL,
@@ -189,7 +217,7 @@ CREATE TABLE IF NOT EXISTS public.notifications (
 CREATE INDEX IF NOT EXISTS idx_notifications_user_created
   ON public.notifications (user_id, created_at DESC);
 
--- 11. Serverless Rate Limits Table
+-- 13. Rate Limits Table
 CREATE TABLE IF NOT EXISTS public.rate_limits (
   key text PRIMARY KEY,
   count integer NOT NULL DEFAULT 1,

@@ -1,4 +1,9 @@
-import { isDemoMode, supabase } from './supabase';
+import {
+  clearStoredTokens,
+  getStoredTokens,
+  isDemoMode,
+  setStoredTokens,
+} from './authStorage';
 import {
   demoCategories,
   demoComputeAdminStats,
@@ -27,19 +32,44 @@ import type {
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) || '/api';
 const DEMO_ALLOWED_DOMAINS = ['heritageit.edu.in'];
 
-async function getAccessToken(): Promise<string | null> {
-  if (!supabase) return null;
-  const { data } = await supabase.auth.getSession();
-  return data.session?.access_token ?? null;
+async function tryRefreshAccessToken(): Promise<string | null> {
+  const { refreshToken } = getStoredTokens();
+  if (!refreshToken) return null;
+  const resp = await fetch(`${API_BASE}/auth/refresh`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ refresh_token: refreshToken }),
+  });
+  if (!resp.ok) {
+    clearStoredTokens();
+    return null;
+  }
+  const data = (await resp.json()) as { access_token: string };
+  setStoredTokens(data.access_token);
+  return data.access_token;
 }
 
-async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const token = await getAccessToken();
+async function apiFetch<T>(
+  path: string,
+  init: RequestInit = {},
+  allowRetry = true
+): Promise<T> {
+  const { accessToken } = getStoredTokens();
   const headers = new Headers(init.headers);
-  headers.set('Content-Type', 'application/json');
-  if (token) headers.set('Authorization', `Bearer ${token}`);
+  if (!(init.body instanceof FormData) && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json');
+  }
+  if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`);
 
   const resp = await fetch(`${API_BASE}${path}`, { ...init, headers });
+
+  if (resp.status === 401 && allowRetry && !path.startsWith('/auth/')) {
+    const newToken = await tryRefreshAccessToken();
+    if (newToken) {
+      return apiFetch<T>(path, init, false);
+    }
+  }
+
   const body = await resp.json().catch(() => ({}));
   if (!resp.ok) {
     const detail = body?.detail;
@@ -56,18 +86,6 @@ async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
     throw err;
   }
   return body as T;
-}
-
-export async function resolveStorageUrl(bucket: string, path: string | null | undefined): Promise<string | null> {
-  if (!path) return null;
-  if (path.startsWith('data:') || path.startsWith('http')) return path;
-  if (!supabase) return path;
-  if (bucket === 'listing-images') {
-    const { data } = supabase.storage.from(bucket).getPublicUrl(path);
-    return data.publicUrl;
-  }
-  const { data } = await supabase.storage.from(bucket).createSignedUrl(path, 3600);
-  return data?.signedUrl ?? null;
 }
 
 // ---- AUTH ----
@@ -87,15 +105,10 @@ export async function checkEmailAndSendOtp(email: string): Promise<void> {
     return;
   }
 
-  await apiFetch('/auth/check-email', {
+  await apiFetch('/auth/request-otp', {
     method: 'POST',
     body: JSON.stringify({ email: normalized }),
   });
-  const { error } = await supabase!.auth.signInWithOtp({
-    email: normalized,
-    options: { shouldCreateUser: true },
-  });
-  if (error) throw new Error(error.message);
 }
 
 export async function verifyEmailOtp(email: string, token: string): Promise<{ isNewUser: boolean }> {
@@ -116,14 +129,16 @@ export async function verifyEmailOtp(email: string, token: string): Promise<{ is
     return { isNewUser: !existing };
   }
 
-  const { error } = await supabase!.auth.verifyOtp({
-    email: normalized,
-    token: token.trim(),
-    type: 'email',
+  const res = await apiFetch<{
+    access_token: string;
+    refresh_token: string;
+    is_new_user: boolean;
+  }>('/auth/verify-otp', {
+    method: 'POST',
+    body: JSON.stringify({ email: normalized, otp: token.trim() }),
   });
-  if (error) throw new Error(error.message);
-  const me = await getMyProfile();
-  return { isNewUser: !me.onboarded };
+  setStoredTokens(res.access_token, res.refresh_token);
+  return { isNewUser: res.is_new_user };
 }
 
 export async function signOut(): Promise<void> {
@@ -134,7 +149,14 @@ export async function signOut(): Promise<void> {
     saveDemoState(state);
     return;
   }
-  await supabase?.auth.signOut();
+  const { refreshToken } = getStoredTokens();
+  if (refreshToken) {
+    await apiFetch('/auth/logout', {
+      method: 'POST',
+      body: JSON.stringify({ refresh_token: refreshToken }),
+    }).catch(() => {});
+  }
+  clearStoredTokens();
 }
 
 // ---- PROFILES ----
@@ -145,7 +167,9 @@ export async function getMyProfile(): Promise<{ onboarded: boolean; profile: Pro
     if (!state.currentUserId) return { onboarded: false, profile: null };
     const profile = state.profiles.find((p) => p.id === state.currentUserId) ?? null;
     if (profile?.status === 'suspended') {
-      const err = new Error(`Your account is suspended: ${profile.suspended_reason || 'Policy violation'}`) as Error & { code?: string };
+      const err = new Error(
+        `Your account is suspended: ${profile.suspended_reason || 'Policy violation'}`
+      ) as Error & { code?: string };
       err.code = 'ACCOUNT_SUSPENDED';
       throw err;
     }
@@ -241,19 +265,15 @@ export async function deleteMyAccount(): Promise<void> {
     return;
   }
   await apiFetch('/profile', { method: 'DELETE' });
-  await signOut();
+  clearStoredTokens();
 }
 
 // ---- CATEGORIES & LISTINGS ----
 
 export async function getCategories(): Promise<Category[]> {
   if (isDemoMode) return demoCategories;
-  const { data, error } = await supabase!
-    .from('categories')
-    .select('*')
-    .order('sort_order', { ascending: true });
-  if (error) throw new Error(error.message);
-  return data as Category[];
+  const res = await apiFetch<{ categories: Category[] }>('/categories');
+  return res.categories;
 }
 
 export async function searchListings(params: {
@@ -270,31 +290,17 @@ export async function searchListings(params: {
     return demoFilterListings(loadDemoState(), params);
   }
 
-  const { data, error } = await supabase!.rpc('search_listings', {
-    p_query: params.query || null,
-    p_category_slug: params.categorySlug || null,
-    p_condition: params.condition || null,
-    p_min_price: params.minPrice ?? null,
-    p_max_price: params.maxPrice ?? null,
-    p_sort: params.sort || 'newest',
-    p_page: params.page || 1,
-    p_page_size: params.pageSize || 24,
-  });
-  if (error) throw new Error(error.message);
+  const sp = new URLSearchParams();
+  if (params.query) sp.set('q', params.query);
+  if (params.categorySlug) sp.set('category_slug', params.categorySlug);
+  if (params.condition) sp.set('condition', params.condition);
+  if (params.minPrice !== undefined) sp.set('min_price', String(params.minPrice));
+  if (params.maxPrice !== undefined) sp.set('max_price', String(params.maxPrice));
+  if (params.sort) sp.set('sort', params.sort);
+  sp.set('page', String(params.page || 1));
+  sp.set('page_size', String(params.pageSize || 24));
 
-  const rows = (data || []) as Array<Listing & { total_count?: number }>;
-  const total = rows.length > 0 ? Number(rows[0].total_count || rows.length) : 0;
-
-  const withUrls = await Promise.all(
-    rows.map(async (row) => ({
-      ...row,
-      cover_thumb_path: await resolveStorageUrl(
-        'listing-images',
-        row.cover_thumb_path || row.cover_storage_path
-      ),
-    }))
-  );
-  return { items: withUrls, total };
+  return apiFetch<{ items: Listing[]; total: number }>(`/listings?${sp.toString()}`);
 }
 
 export async function getListingDetail(id: string): Promise<Listing | null> {
@@ -305,51 +311,13 @@ export async function getListingDetail(id: string): Promise<Listing | null> {
     return item;
   }
 
-  const { data, error } = await supabase!
-    .from('listings')
-    .select(
-      `*, categories(name, slug), profiles!listings_seller_id_fkey(full_name, department, academic_year, avatar_url, status), listing_images(id, listing_id, storage_path, thumb_path, position)`
-    )
-    .eq('id', id)
-    .maybeSingle();
-
-  if (error) throw new Error(error.message);
-  if (!data || data.deleted_at || data.moderation_status === 'removed') return null;
-
-  const images = await Promise.all(
-    ((data.listing_images || []) as Array<{ id: string; listing_id: string; storage_path: string; thumb_path: string | null; position: number }>)
-      .sort((a, b) => a.position - b.position)
-      .map(async (img) => ({
-        ...img,
-        url: (await resolveStorageUrl('listing-images', img.storage_path)) || undefined,
-        thumb_url:
-          (await resolveStorageUrl('listing-images', img.thumb_path || img.storage_path)) ||
-          undefined,
-      }))
-  );
-
-  return {
-    id: data.id,
-    seller_id: data.seller_id,
-    category_id: data.category_id,
-    category_name: data.categories?.name || '',
-    category_slug: data.categories?.slug || '',
-    title: data.title,
-    description: data.description,
-    price_inr: data.price_inr,
-    condition: data.condition,
-    status: data.status,
-    moderation_status: data.moderation_status,
-    deleted_at: data.deleted_at,
-    expires_at: data.expires_at,
-    created_at: data.created_at,
-    updated_at: data.updated_at,
-    seller_name: data.profiles?.full_name || 'Student',
-    seller_department: data.profiles?.department || '',
-    seller_academic_year: data.profiles?.academic_year || '1st Year',
-    seller_avatar_url: data.profiles?.avatar_url || null,
-    images,
-  };
+  try {
+    const res = await apiFetch<{ listing: Listing }>(`/listings/${id}`);
+    return res.listing;
+  } catch (err) {
+    if ((err as { status?: number }).status === 404) return null;
+    throw err;
+  }
 }
 
 function blobToDataUrl(blob: Blob): Promise<string> {
@@ -362,8 +330,8 @@ function blobToDataUrl(blob: Blob): Promise<string> {
 }
 
 export async function uploadListingImage(
-  userId: string,
-  batchId: string,
+  _userId: string,
+  _batchId: string,
   processed: ProcessedImage,
   index: number
 ): Promise<{ storage_path: string; thumb_path: string | null }> {
@@ -373,21 +341,17 @@ export async function uploadListingImage(
     return { storage_path: dataUrl, thumb_path: thumbUrl };
   }
 
-  const fullPath = `${userId}/${batchId}/${index}_full.webp`;
-  const thumbPath = `${userId}/${batchId}/${index}_thumb.webp`;
-  const [upFull, upThumb] = await Promise.all([
-    supabase!.storage.from('listing-images').upload(fullPath, processed.fullBlob, {
-      contentType: 'image/webp',
-      upsert: true,
-    }),
-    supabase!.storage.from('listing-images').upload(thumbPath, processed.thumbBlob, {
-      contentType: 'image/webp',
-      upsert: true,
-    }),
-  ]);
-  if (upFull.error) throw new Error(upFull.error.message);
-  if (upThumb.error) throw new Error(upThumb.error.message);
-  return { storage_path: fullPath, thumb_path: thumbPath };
+  const form = new FormData();
+  form.append('full', processed.fullBlob, `img_${index}.webp`);
+  form.append('thumb', processed.thumbBlob, `thumb_${index}.webp`);
+
+  return apiFetch<{ storage_path: string; thumb_path: string | null }>(
+    '/uploads/listing-image',
+    {
+      method: 'POST',
+      body: form,
+    }
+  );
 }
 
 export async function createListing(input: {
@@ -542,12 +506,8 @@ export async function getSavedListingIds(userId: string): Promise<string[]> {
     const state = loadDemoState();
     return state.saved[userId] || [];
   }
-  const { data, error } = await supabase!
-    .from('saved_listings')
-    .select('listing_id')
-    .eq('user_id', userId);
-  if (error) throw new Error(error.message);
-  return (data || []).map((r) => r.listing_id as string);
+  const items = await getSavedListings(userId);
+  return items.map((i) => i.id);
 }
 
 export async function toggleSaveListing(userId: string, listingId: string, isSaved: boolean): Promise<void> {
@@ -560,11 +520,9 @@ export async function toggleSaveListing(userId: string, listingId: string, isSav
     saveDemoState(state);
     return;
   }
-  if (isSaved) {
-    await supabase!.from('saved_listings').delete().eq('user_id', userId).eq('listing_id', listingId);
-  } else {
-    await supabase!.from('saved_listings').insert({ user_id: userId, listing_id: listingId });
-  }
+  await apiFetch(`/saved/${listingId}`, {
+    method: isSaved ? 'DELETE' : 'POST',
+  });
 }
 
 export async function getSavedListings(userId: string): Promise<Listing[]> {
@@ -573,33 +531,8 @@ export async function getSavedListings(userId: string): Promise<Listing[]> {
     const ids = new Set(state.saved[userId] || []);
     return state.listings.filter((l) => ids.has(l.id));
   }
-  const { data, error } = await supabase!
-    .from('saved_listings')
-    .select(
-      `listing:listings(*, categories(name, slug), profiles!listings_seller_id_fkey(full_name, department, academic_year, avatar_url), listing_images(storage_path, thumb_path, position))`
-    )
-    .eq('user_id', userId);
-  if (error) throw new Error(error.message);
-  return Promise.all(
-    (data || [])
-      .map((row) => row.listing as unknown as Record<string, unknown>)
-      .filter(Boolean)
-      .map(async (l) => {
-        const imgs = ((l.listing_images as Array<{ storage_path: string; thumb_path: string | null; position: number }>) || []).sort(
-          (a, b) => a.position - b.position
-        );
-        const cover = imgs[0]?.thumb_path || imgs[0]?.storage_path || null;
-        return {
-          ...(l as unknown as Listing),
-          category_name: (l.categories as { name?: string })?.name || '',
-          category_slug: (l.categories as { slug?: string })?.slug || '',
-          seller_name: (l.profiles as { full_name?: string })?.full_name || 'Student',
-          seller_department: (l.profiles as { department?: string })?.department || '',
-          seller_academic_year: (l.profiles as { academic_year?: AcademicYear })?.academic_year || '1st Year',
-          cover_thumb_path: await resolveStorageUrl('listing-images', cover),
-        };
-      })
-  );
+  const res = await apiFetch<{ listings: Listing[] }>('/saved');
+  return res.listings;
 }
 
 export async function getMyListings(userId: string): Promise<Listing[]> {
@@ -612,37 +545,8 @@ export async function getMyListings(userId: string): Promise<Listing[]> {
         conversation_count: state.conversations.filter((c) => c.listing_id === l.id).length,
       }));
   }
-  const { data, error } = await supabase!
-    .from('listings')
-    .select(
-      `*, categories(name, slug), listing_images(storage_path, thumb_path, position), conversations(id)`
-    )
-    .eq('seller_id', userId)
-    .is('deleted_at', null)
-    .order('created_at', { ascending: false });
-  if (error) throw new Error(error.message);
-
-  return Promise.all(
-    (data || []).map(async (l) => {
-      const imgs = ((l.listing_images || []) as Array<{ storage_path: string; thumb_path: string | null; position: number }>).sort(
-        (a, b) => a.position - b.position
-      );
-      return {
-        ...l,
-        category_name: l.categories?.name || '',
-        category_slug: l.categories?.slug || '',
-        seller_name: '',
-        seller_department: '',
-        seller_academic_year: '1st Year',
-        seller_avatar_url: null,
-        cover_thumb_path: await resolveStorageUrl(
-          'listing-images',
-          imgs[0]?.thumb_path || imgs[0]?.storage_path
-        ),
-        conversation_count: Array.isArray(l.conversations) ? l.conversations.length : 0,
-      } as Listing;
-    })
-  );
+  const res = await apiFetch<{ listings: Listing[] }>('/my/listings');
+  return res.listings;
 }
 
 // ---- CONVERSATIONS & MESSAGING ----
@@ -696,44 +600,8 @@ export async function getConversations(userId: string): Promise<Conversation[]> 
       });
   }
 
-  const { data, error } = await supabase!
-    .from('conversations')
-    .select(
-      `*, listing:listings(id,title,price_inr,status,moderation_status,deleted_at,listing_images(storage_path,thumb_path,position)), buyer:profiles!conversations_buyer_id_fkey(id,full_name,department,academic_year,avatar_url,status), seller:profiles!conversations_seller_id_fkey(id,full_name,department,academic_year,avatar_url,status)`
-    )
-    .or(`buyer_id.eq.${userId},seller_id.eq.${userId}`)
-    .order('last_message_at', { ascending: false, nullsFirst: false });
-  if (error) throw new Error(error.message);
-
-  return Promise.all(
-    (data || []).map(async (c) => {
-      const isBuyer = c.buyer_id === userId;
-      const myLastRead = isBuyer ? c.buyer_last_read_at : c.seller_last_read_at;
-      const { count } = await supabase!
-        .from('messages')
-        .select('id', { count: 'exact', head: true })
-        .eq('conversation_id', c.id)
-        .neq('sender_id', userId)
-        .gt('created_at', myLastRead);
-      const imgs = ((c.listing?.listing_images || []) as Array<{ storage_path: string; thumb_path: string | null; position: number }>).sort(
-        (a, b) => a.position - b.position
-      );
-      return {
-        ...c,
-        listing: c.listing
-          ? {
-              ...c.listing,
-              cover_url: await resolveStorageUrl(
-                'listing-images',
-                imgs[0]?.thumb_path || imgs[0]?.storage_path
-              ),
-            }
-          : undefined,
-        other_user: isBuyer ? c.seller : c.buyer,
-        unread_count: count ?? 0,
-      } as Conversation;
-    })
-  );
+  const res = await apiFetch<{ conversations: Conversation[] }>('/conversations');
+  return res.conversations;
 }
 
 export async function getOrCreateConversation(listingId: string): Promise<Conversation> {
@@ -793,20 +661,12 @@ export async function getMessages(
     return { messages: sliced, hasMore };
   }
 
-  let query = supabase!
-    .from('messages')
-    .select('*')
-    .eq('conversation_id', conversationId)
-    .order('created_at', { ascending: false })
-    .limit(limit + 1);
-  if (opts?.before) {
-    query = query.lt('created_at', opts.before);
-  }
-  const { data, error } = await query;
-  if (error) throw new Error(error.message);
-  const rows = (data || []) as Message[];
-  const hasMore = rows.length > limit;
-  return { messages: rows.slice(0, limit).reverse(), hasMore };
+  const sp = new URLSearchParams({ limit: String(limit) });
+  if (opts?.before) sp.set('before', opts.before);
+  const res = await apiFetch<{ messages: Message[]; has_more: boolean }>(
+    `/conversations/${conversationId}/messages?${sp.toString()}`
+  );
+  return { messages: res.messages, hasMore: res.has_more };
 }
 
 export async function sendMessage(conversationId: string, body: string): Promise<Message> {
@@ -891,14 +751,8 @@ export async function getNotifications(userId: string): Promise<NotificationItem
   if (isDemoMode) {
     return loadDemoState().notifications.filter((n) => n.user_id === userId);
   }
-  const { data, error } = await supabase!
-    .from('notifications')
-    .select('*')
-    .eq('user_id', userId)
-    .order('created_at', { ascending: false })
-    .limit(20);
-  if (error) throw new Error(error.message);
-  return (data || []) as NotificationItem[];
+  const res = await apiFetch<{ notifications: NotificationItem[] }>('/notifications');
+  return res.notifications;
 }
 
 export async function markNotificationRead(id: string): Promise<void> {
@@ -909,10 +763,7 @@ export async function markNotificationRead(id: string): Promise<void> {
     saveDemoState(state);
     return;
   }
-  await supabase!
-    .from('notifications')
-    .update({ read_at: new Date().toISOString() })
-    .eq('id', id);
+  await apiFetch(`/notifications/${id}/read`, { method: 'POST' });
 }
 
 // ---- ADMIN ----
@@ -1137,4 +988,12 @@ export async function adminViewReportedConversation(
     return { conversation: convo, messages: msgs };
   }
   return apiFetch(`/admin/reports/${reportId}/conversation`);
+}
+
+export function createInboxWebSocketUrl(): string | null {
+  if (isDemoMode) return null;
+  const { accessToken } = getStoredTokens();
+  if (!accessToken) return null;
+  const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+  return `${proto}//${window.location.host}${API_BASE}/ws/inbox?token=${encodeURIComponent(accessToken)}`;
 }

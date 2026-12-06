@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, Depends, Header, HTTPException, status
 
 from api.core.config import Settings, get_settings
-from api.core.supabase import SupabaseClient, get_supabase
+from api.core.db import Database, get_db
 
 router = APIRouter(prefix="/cron", tags=["cron"])
 
@@ -13,46 +13,55 @@ router = APIRouter(prefix="/cron", tags=["cron"])
 async def run_housekeeping(
     authorization: str | None = Header(default=None),
     settings: Settings = Depends(get_settings),
-    db: SupabaseClient = Depends(get_supabase),
+    db: Database = Depends(get_db),
 ) -> dict:
     if not settings.cron_secret:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="CRON_SECRET is not configured.",
         )
-    expected = f"Bearer {settings.cron_secret}"
-    if authorization != expected:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Unauthorized cron request.")
+    if authorization != f"Bearer {settings.cron_secret}":
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Unauthorized cron request.",
+        )
 
     now = datetime.now(timezone.utc)
-    # 1. Flag accounts past expected graduation year (after June 1 of graduation year)
     cutoff_year = now.year - 1 if now.month < 6 else now.year
-    flagged_profiles = await db.update(
-        "profiles",
-        params={
-            "expected_graduation_year": f"lte.{cutoff_year}",
-            "reverify_required": "eq.false",
-            "status": "eq.active",
-        },
-        payload={"reverify_required": True},
+    flagged = await db.fetch_all(
+        """
+        UPDATE public.users
+        SET reverify_required = true
+        WHERE expected_graduation_year <= %s
+          AND reverify_required = false
+          AND status = 'active'
+        RETURNING id
+        """,
+        (cutoff_year,),
     )
 
-    # 2. Notify sellers about listings expiring within 7 days (LM-11)
-    soon_iso = (now + timedelta(days=7)).isoformat()
-    expiring_soon = await db.select(
-        "listings",
-        params={
-            "status": "eq.available",
-            "moderation_status": "eq.visible",
-            "deleted_at": "is.null",
-            "expires_at": f"lte.{soon_iso}",
-            "select": "id,seller_id,title,expires_at",
-            "limit": "100",
-        },
+    soon = now + timedelta(days=7)
+    expiring_soon = await db.fetch_all(
+        """
+        SELECT id, seller_id, title, expires_at
+        FROM public.listings
+        WHERE status = 'available'
+          AND moderation_status = 'visible'
+          AND deleted_at IS NULL
+          AND expires_at <= %s
+        LIMIT 100
+        """,
+        (soon,),
+    )
+
+    # Purge expired OTP codes older than 24h
+    await db.execute(
+        "DELETE FROM public.otp_codes WHERE created_at < %s",
+        (now - timedelta(hours=24),),
     )
 
     return {
-        "flagged_for_reverification": len(flagged_profiles) if isinstance(flagged_profiles, list) else 0,
-        "expiring_listings_checked": len(expiring_soon) if isinstance(expiring_soon, list) else 0,
+        "flagged_for_reverification": len(flagged),
+        "expiring_listings_checked": len(expiring_soon),
         "timestamp": now.isoformat(),
     }

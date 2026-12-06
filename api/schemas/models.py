@@ -38,6 +38,14 @@ class CheckEmailRequest(BaseModel):
         return val
 
 
+class VerifyOtpRequest(CheckEmailRequest):
+    otp: str = Field(min_length=6, max_length=6, pattern=r"^\d{6}$")
+
+
+class RefreshTokenRequest(BaseModel):
+    refresh_token: str = Field(min_length=16, max_length=500)
+
+
 class CheckEmailResponse(BaseModel):
     allowed: bool
     domain: str

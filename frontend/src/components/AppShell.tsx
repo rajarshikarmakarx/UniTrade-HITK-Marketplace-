@@ -12,7 +12,7 @@ import {
   User,
 } from 'lucide-react';
 import { useAuth } from '../app/AuthContext';
-import { isDemoMode } from '../lib/supabase';
+import { isDemoMode } from '../lib/authStorage';
 import { getInitials } from '../lib/format';
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -45,10 +45,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="max-w-6xl mx-auto px-gutter-md sm:px-gutter-lg py-3 flex items-center justify-between gap-gutter-md">
           <Link to="/" className="flex items-center gap-gutter-sm shrink-0">
             <span className="inline-flex items-center justify-center w-8 h-8 rounded bg-dark-surface-container-high border border-dark-outline-variant font-mono text-xs font-semibold text-dark-primary">
-              [Q]
+              [U]
             </span>
             <span className="font-headline text-lg font-semibold text-dark-on-surface">
-              QuadMart
+              UniTrade
             </span>
           </Link>
 

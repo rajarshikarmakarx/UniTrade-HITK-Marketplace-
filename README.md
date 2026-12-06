@@ -1,25 +1,26 @@
-# QuadMart — College Marketplace MVP
+# UniTrade — Heritage Campus Marketplace
 
-A private, college-exclusive peer-to-peer marketplace for verified students, built with React, Vite, TypeScript, Tailwind CSS, FastAPI, and Supabase (Auth, PostgreSQL, Realtime, Storage).
+A private, college-exclusive peer-to-peer marketplace for Heritage Institute of Technology (`@heritageit.edu.in`) students, built with React, Vite, TypeScript, Tailwind CSS, FastAPI, PostgreSQL, WebSockets, and Brevo OTP email delivery.
 
 ## Architecture
 
 - **`frontend/`**: React + Vite + TypeScript + Tailwind CSS + TanStack Query + React Router.
-  - Design system tokens and dark-first obsidian UI follow [`ui/quadmart_design_system.md`](ui/quadmart_design_system.md).
-  - Includes automatic fallback to **Local Demo Mode** when `VITE_SUPABASE_URL` is not configured, allowing immediate local exploration and testing.
-- **`api/`**: FastAPI Python serverless backend (for Vercel) handling email-domain allow-listing, rate limits, listing writes, conversation creation, reporting, admin moderation, immutable audit logs, and scheduled housekeeping.
-- **`supabase/`**: Versioned PostgreSQL migrations (`0001_initial_schema.sql`, `0002_functions_and_triggers.sql`, `0003_rls_and_storage.sql`) with full-text + `pg_trgm` search, RLS policies, Realtime publication, and storage buckets.
+  - Public browsing on `/`, `/browse`, `/search`, `/category/:slug`, and `/listings/:id`; buying, messaging, saving, reporting, and selling require `@heritageit.edu.in` OTP login.
+- **`api/`**: FastAPI backend handling Brevo OTP generation/verification, JWT access & refresh tokens, PostgreSQL search & CRUD, local/volume image uploads (`/api/media`), WebSocket real-time chat (`/api/ws/inbox`), moderation, and housekeeping.
+- **`db/`**: Pure PostgreSQL migrations (`0001_initial_schema.sql`, `0002_functions_and_triggers.sql`) with full-text + `pg_trgm` search, triggers, and atomic rate limiting.
 
-## Quick Start
+## Local Development (`psql` + FastAPI + Vite)
 
-### 1. Database Setup (Supabase)
-Apply the migrations in `supabase/migrations/` in numeric order via the Supabase CLI or SQL Editor:
-1. `supabase/migrations/0001_initial_schema.sql`
-2. `supabase/migrations/0002_functions_and_triggers.sql`
-3. `supabase/migrations/0003_rls_and_storage.sql`
-4. Optional: `supabase/seed.sql`
+### 1. Database Setup (`psql`)
+Create the PostgreSQL user & database and apply migrations:
+```bash
+psql -U postgres -c "CREATE USER unitrade WITH PASSWORD 'unitrade_dev_pass';"
+psql -U postgres -c "CREATE DATABASE unitrade OWNER unitrade;"
+psql "postgresql://unitrade:unitrade_dev_pass@localhost:5432/unitrade" -f db/migrations/0001_initial_schema.sql
+psql "postgresql://unitrade:unitrade_dev_pass@localhost:5432/unitrade" -f db/migrations/0002_functions_and_triggers.sql
+```
 
-Copy `.env.example` to `.env` (for backend) and `frontend/.env` (for Vite) and populate your Supabase keys and `ALLOWED_EMAIL_DOMAINS`.
+Copy `.env.example` to `.env` and configure `DATABASE_URL`, `JWT_SECRET`, `BREVO_API_KEY` (leave `BREVO_API_KEY` empty with `ALLOW_DEV_OTP_LOG=true` in local dev to read OTPs from server logs), and `ALLOWED_EMAIL_DOMAINS=heritageit.edu.in`.
 
 ### 2. Backend (FastAPI)
 ```bash
@@ -46,4 +47,17 @@ cd frontend
 npm run typecheck
 npm run test -- --run
 npm run build
+```
+
+## Docker Deployment (PostgreSQL + FastAPI + Nginx)
+
+```bash
+cp .env.example .env
+# Edit .env with strong JWT_SECRET, POSTGRES_PASSWORD, and live BREVO_API_KEY
+docker compose up --build -d
+```
+
+To promote a registered student to campus moderator/admin:
+```bash
+docker compose exec db psql -U unitrade -d unitrade -c "UPDATE public.users SET is_admin = true WHERE email = 'moderator@heritageit.edu.in';"
 ```

@@ -26,7 +26,7 @@ interface DemoState {
   notifications: NotificationItem[];
 }
 
-const STORAGE_KEY = 'quadmart_demo_state_v1';
+const STORAGE_KEY = 'unitrade_demo_state_v1';
 
 // Clean vector SVG data URLs so demo listings have crisp, offline-safe product visuals
 function makeSvgThumb(title: string, subtitle: string, accent: string): string {
@@ -36,7 +36,7 @@ function makeSvgThumb(title: string, subtitle: string, accent: string): string {
     <rect width="800" height="500" fill="#111114"/>
     <rect x="24" y="24" width="752" height="452" rx="16" fill="#18181C" stroke="#27272E" stroke-width="2"/>
     <circle cx="400" cy="200" r="54" fill="${accent}" fill-opacity="0.18" stroke="${accent}" stroke-width="2"/>
-    <text x="400" y="208" text-anchor="middle" fill="#C6C0FF" font-family="monospace" font-size="24" font-weight="700">[Q]</text>
+    <text x="400" y="208" text-anchor="middle" fill="#C6C0FF" font-family="monospace" font-size="24" font-weight="700">[U]</text>
     <text x="400" y="305" text-anchor="middle" fill="#F4F4F5" font-family="sans-serif" font-size="26" font-weight="600">${safeTitle.slice(0, 32)}</text>
     <text x="400" y="342" text-anchor="middle" fill="#A1A1AA" font-family="monospace" font-size="16">${safeSub}</text>
   </svg>`;

@@ -3,7 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Lock, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../../app/AuthContext';
 import { checkEmailAndSendOtp, verifyEmailOtp } from '../../lib/marketplaceApi';
-import { isDemoMode } from '../../lib/supabase';
+import { isDemoMode } from '../../lib/authStorage';
 
 export function LoginPage() {
   const { isAuthenticated, onboarded, suspendedError, refreshAuth } = useAuth();
@@ -86,10 +86,10 @@ export function LoginPage() {
       <header className="max-w-6xl w-full mx-auto flex items-center justify-between">
         <Link to="/" className="flex items-center gap-gutter-sm">
           <span className="inline-flex items-center justify-center w-8 h-8 rounded bg-dark-surface-container-high border border-dark-outline-variant font-mono text-xs font-semibold text-dark-primary">
-            [Q]
+            [U]
           </span>
           <span className="font-headline text-lg font-semibold text-dark-on-surface">
-            QuadMart
+            UniTrade
           </span>
         </Link>
         <Link to="/browse" className="font-mono text-xs text-success flex items-center gap-1.5 hover:underline">
@@ -241,7 +241,7 @@ export function LoginPage() {
 
       <footer className="max-w-6xl w-full mx-auto text-center">
         <span className="font-mono text-xs text-dark-on-surface-variant">
-          [Q] QuadMart • Internal Campus Marketplace
+          [U] UniTrade • Internal Campus Marketplace
         </span>
       </footer>
     </div>
