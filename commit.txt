@@ -1,20 +1,21 @@
-feat: dual R2/local storage, dev auth, realtime WebSocket chat, and warm UniTrade UI revamp
+feat(ui): complete UniTrade UI revamp matching reference designs
 
-- Storage & Media Pipeline (api/core/storage.py, api/routers/listings.py, docker-compose.yml):
-  - Add pluggable StorageBackend supporting local filesystem storage (/api/media) for local testing and Cloudflare R2 S3-compatible buckets (boto3) via STORAGE_BACKEND=r2 for production
-  - Validate user-scoped storage_path and thumb_path prefixes against local media URLs and R2_PUBLIC_BASE_URL
-- Auth, Config & Database Fixes (api/core/config.py, api/core/rate_limit.py, api/routers/auth.py, db/migrations/0002_functions_and_triggers.sql):
-  - Resolve Pydantic Settings env_file from project root (.env) and document JWT/auth, domain/roll regex, storage, and frontend env vars in .env.example and README.md
-  - Add GET /api/auth/config and POST /api/auth/dev-login gated by ALLOW_DEV_LOGIN with Student, Test Buyer, and Admin dev quick-login presets on LoginPage
-  - Replace make_interval(secs => ...) SQL call and enforce atomic upsert rate limiting directly in api/core/rate_limit.py to fix listing creation 500 error
-  - Replace search_listings() empty-text branch bug with explicit filtered SQL query in GET /api/listings so newly created listings appear immediately in marketplace feeds
-  - Update backend pytest suite for R2/local storage, dev login, and real-time messaging
-- Real-Time WebSocket Messaging (api/routers/conversations.py, frontend/src/app/AuthContext.tsx, frontend/src/features/messaging/InboxPage.tsx):
-  - Broadcast WebSocket message.created and conversation.updated events, update conversation metadata/read timestamps on send, and handle ping/pong heartbeats
-  - Add auto-reconnecting authenticated WebSocket listener in AuthContext to invalidate React Query caches (conversations, messages, unread counts) without page reloads
-- Frontend Editorial Light UI Revamp (frontend/):
-  - Replace dark theme with warm cream (#FAF4F2), crisp white (#FFFFFF), deep burgundy (#731420), and blush (#F5E4E6 / #F2D5D8) palette, Plus Jakarta Sans + Caveat typography, and rounded card tokens in tailwind.config.js and index.css
-  - Add BrandMark interlocking loop emblem and generated campus watercolor clocktower hero artwork (frontend/public/campus-clocktower.jpg)
-  - Revamp AppShell (clean top nav without navbar searchbox, unread pill, notifications, avatar dropdown), LandingPage (full-bleed clocktower hero with mix-blend-multiply and alpha mask, split search & warm sand All Categories dropdown, 4-column Recently Added grid, and Category tiles), ListingCard, BrowsePage, ListingDetailPage, SellPage, InboxPage, ActivityPage, LoginPage, OnboardingPage, ProfilePage, and AdminPage
-  - Replace legacy QuadMart reference files in ui/ with ui/uniloop_ui_design_specification.md, ui/4248477c-9314-40c4-acfe-fa803f0c13fe.png, and ui/mainpage.png
-  - Update Vitest suite in frontend/src/test/marketplace.test.tsx (8/8 passing)
+- Design System & Shell (frontend/tailwind.config.js, frontend/index.html, frontend/src/index.css, frontend/src/components/BrandMark.tsx, frontend/src/components/AppShell.tsx):
+  - Adopt warm cream (#FAF9F4), crisp white (#FFFFFF), dark navy (#202235), lime accent (#DEF38E), and sage tint (#EAF0D9 / #3B5035) palette with Plus Jakarta Sans + Inter typography and .no-scrollbar utility
+  - Replace BrandMark with lime swap-arrow square emblem and light/dark variants
+  - Rebuild AppShell with Browse, Messages (with unread badge), + List an item CTA, dark navy footer, frosted mobile bottom nav, and move unread account alert indicator into the avatar dropdown while removing the redundant navbar bell icon
+- Browse & Mobile Storefront (frontend/src/features/listings/BrowsePage.tsx, frontend/src/features/landing/LandingPage.tsx, frontend/src/components/ListingCard.tsx):
+  - Unify / and /browse with the dark navy CAMPUS MARKETPLACE hero, embedded search bar, extracted desktop product flat-lay illustration (frontend/public/hero-campus-kit.png), and compact mobile hero card with top-right geometric accent matching UniTrade · Browse-mobile.png
+  - Add horizontal category filter pills, side-by-side Fresh on campus header and sort/filter row, 2-column mobile / 4-column desktop listing grid with full-bleed photos, heart toggle, condition pills, meetup spot labels, and bottom safety strip
+- Listing Details, Create Listing & Messages (frontend/src/features/listings/ListingDetailPage.tsx, frontend/src/features/listings/SellPage.tsx, frontend/src/features/messaging/InboxPage.tsx):
+  - Redesign ListingDetailPage with Back to browse link, primary gallery + lightbox zoom, About this item card, category/time eyebrow, preferred meetup spot, seller card with lime Message CTA, and safety callout
+  - Redesign SellPage with sage-tinted dashed Add photos dropzone, Item details (title, category, condition, description, asking price, preferred meetup spot), Save as draft / Publish listing actions, and dark HOW IT WORKS (01-03) sidebar
+  - Redesign InboxPage with searchable Inbox thread list, Campus student header badge, listing context sub-bar with View listing button, sage/slate chat bubbles, [MEETUP] agreed card rendering, and lime Send composer
+- Supporting Pages, Demo Assets & Tests (frontend/src/features/*, frontend/src/components/ReportModal.tsx, frontend/src/lib/*, frontend/src/types/domain.ts, frontend/src/test/marketplace.test.tsx):
+  - Restyle LoginPage, OnboardingPage, ActivityPage, ProfilePage, AdminPage, and ReportModal to match the new design tokens
+  - Add optional meetup_spot field, extracted demo product images in frontend/public/demo/, updated demoStore seed data, and aligned Vitest suite (8/8 passing) with passing tsc --noEmit and vite build
+- Pending Unread Messages Brevo Alert (api/core/email_brevo.py, api/core/config.py, api/core/rate_limit.py, api/core/ws.py, api/routers/conversations.py, .env.example, api/tests/):
+  - Notify offline recipients via Brevo transactional email in a FastAPI background task once they accumulate >3 pending unread messages across conversations (and log full To/Subject/Body email preview to console when BREVO_API_KEY is unset and ALLOW_DEV_OTP_LOG=true)
+  - Skip email when recipient is connected via WebSocket (ws_manager.is_online) and enforce per-user cooldown via rate_limits (default 12h) to prevent repeat emails
+  - Add backend pytest coverage (10/10 passing) for threshold (>3), cooldown suppression, and online WebSocket skip
+

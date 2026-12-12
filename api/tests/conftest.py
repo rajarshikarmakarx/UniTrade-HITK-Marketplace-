@@ -87,6 +87,25 @@ class FakePostgresDB:
             )
         if "select count(*)::int from public.reports" in q:
             return sum(1 for r in self.reports if r["status"] == "open")
+        if "from public.messages m join public.conversations c" in q:
+            uid = str(p[0])
+            total = 0
+            for conv in self.conversations:
+                if conv["buyer_id"] != uid and conv["seller_id"] != uid:
+                    continue
+                last_read = (
+                    conv["buyer_last_read_at"]
+                    if conv["buyer_id"] == uid
+                    else conv["seller_last_read_at"]
+                )
+                total += sum(
+                    1
+                    for m in self.messages
+                    if m["conversation_id"] == conv["id"]
+                    and m["sender_id"] != uid
+                    and m["created_at"] > last_read
+                )
+            return total
         return 0
 
     async def fetch_one(
@@ -465,6 +484,26 @@ class FakePostgresDB:
                 if u["id"] == p[1]:
                     u["status"] = "suspended"
                     u["suspended_reason"] = p[0]
+        elif "update public.conversations set last_message_at = %s" in q:
+            convo_id = str(p[3])
+            for conv in self.conversations:
+                if conv["id"] == convo_id:
+                    conv["last_message_at"] = p[0]
+                    conv["last_message_preview"] = p[1]
+                    if "buyer_last_read_at = %s" in q:
+                        conv["buyer_last_read_at"] = p[2]
+                    else:
+                        conv["seller_last_read_at"] = p[2]
+        elif "update public.conversations set buyer_last_read_at = %s" in q:
+            convo_id = str(p[1])
+            for conv in self.conversations:
+                if conv["id"] == convo_id:
+                    conv["buyer_last_read_at"] = p[0]
+        elif "update public.conversations set seller_last_read_at = %s" in q:
+            convo_id = str(p[1])
+            for conv in self.conversations:
+                if conv["id"] == convo_id:
+                    conv["seller_last_read_at"] = p[0]
 
 
 def make_token(user_id: str) -> str:

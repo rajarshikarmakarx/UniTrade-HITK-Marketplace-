@@ -21,6 +21,9 @@ class ConnectionManager:
             if not self.active[user_id]:
                 del self.active[user_id]
 
+    def is_online(self, user_id: str) -> bool:
+        return bool(self.active.get(user_id))
+
     async def send_to_users(self, user_ids: list[str], payload: dict[str, Any]) -> None:
         for uid in set(user_ids):
             sockets = list(self.active.get(uid, ()))

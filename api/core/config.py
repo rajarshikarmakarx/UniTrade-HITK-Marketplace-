@@ -23,6 +23,9 @@ class Settings(BaseSettings):
     brevo_api_key: str = ""
     brevo_sender_email: str = "noreply@unitrade.campus"
     brevo_sender_name: str = "UniTrade Campus Marketplace"
+    app_base_url: str = "http://localhost:5173"
+    pending_messages_email_threshold: int = 3
+    pending_messages_email_cooldown_seconds: int = 43200
     allow_dev_otp_log: bool = True
     allow_dev_login: bool = False
     dev_login_password: str = "unitrade-dev"

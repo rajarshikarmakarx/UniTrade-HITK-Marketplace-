@@ -3,6 +3,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from fastapi import (
     APIRouter,
+    BackgroundTasks,
     Depends,
     HTTPException,
     Query,
@@ -18,7 +19,8 @@ from api.core.auth import (
 )
 from api.core.config import Settings, get_settings
 from api.core.db import Database, get_db
-from api.core.rate_limit import enforce_rate_limit
+from api.core.email_brevo import send_pending_messages_email
+from api.core.rate_limit import check_and_increment_limit, enforce_rate_limit
 from api.core.ws import ws_manager
 from api.schemas.models import ConversationCreateRequest, MessageCreateRequest
 
@@ -214,8 +216,10 @@ async def list_messages(
 async def send_message(
     conversation_id: str,
     payload: MessageCreateRequest,
+    background_tasks: BackgroundTasks,
     user: AuthenticatedUser = Depends(get_current_active_user),
     db: Database = Depends(get_db),
+    settings: Settings = Depends(get_settings),
 ) -> dict:
     convo = await _get_participant_conversation(conversation_id, user.id, db)
 
@@ -225,7 +229,7 @@ async def send_message(
         else str(convo["buyer_id"])
     )
     other_profile = await db.fetch_one(
-        "SELECT id, status FROM public.users WHERE id = %s",
+        "SELECT id, email, status FROM public.users WHERE id = %s",
         (other_user_id,),
     )
     if not other_profile or other_profile.get("status") != "active":
@@ -285,6 +289,40 @@ async def send_message(
             },
         },
     )
+
+    # Notify offline recipients via Brevo once they accumulate >3 pending unread messages
+    if not ws_manager.is_online(other_user_id) and other_profile.get("email"):
+        total_unread = await db.fetch_val(
+            """
+            SELECT count(*)::int
+            FROM public.messages m
+            JOIN public.conversations c ON c.id = m.conversation_id
+            WHERE (c.buyer_id = %s OR c.seller_id = %s)
+              AND m.sender_id <> %s
+              AND m.created_at > CASE
+                WHEN c.buyer_id = %s THEN c.buyer_last_read_at
+                ELSE c.seller_last_read_at
+              END
+            """,
+            (other_user_id, other_user_id, other_user_id, other_user_id),
+        )
+        if int(total_unread or 0) > settings.pending_messages_email_threshold:
+            within_cooldown = await check_and_increment_limit(
+                db,
+                key=f"unread_email:{other_user_id}",
+                max_requests=1,
+                window_seconds=settings.pending_messages_email_cooldown_seconds,
+            )
+            if within_cooldown:
+                inbox_url = f"{settings.app_base_url.rstrip('/')}/inbox"
+                background_tasks.add_task(
+                    send_pending_messages_email,
+                    other_profile["email"],
+                    int(total_unread),
+                    inbox_url,
+                    settings,
+                )
+
     return {"message": msg}
 
 

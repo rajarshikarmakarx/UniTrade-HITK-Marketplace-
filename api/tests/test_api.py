@@ -452,3 +452,121 @@ def test_realtime_websocket_inbox_pushes_messages(
         assert event["conversation_id"] == convo_id
         assert event["message"]["body"] == "Hello in realtime!"
 
+
+def test_brevo_email_sent_after_more_than_3_pending_messages_with_cooldown(
+    client: TestClient, fake_db: FakePostgresDB, monkeypatch
+) -> None:
+    sent_alerts: list[tuple[str, int, str]] = []
+
+    async def fake_send_pending(
+        email: str, unread_count: int, inbox_url: str, _settings
+    ) -> None:
+        sent_alerts.append((email, unread_count, inbox_url))
+
+    monkeypatch.setattr(
+        "api.routers.conversations.send_pending_messages_email", fake_send_pending
+    )
+
+    _seed_student(fake_db, "seller-alert", "Aarav")
+    _seed_student(fake_db, "buyer-alert", "Meera")
+    seller_hdr = {"Authorization": f"Bearer {make_token('seller-alert')}"}
+    buyer_hdr = {"Authorization": f"Bearer {make_token('buyer-alert')}"}
+
+    listing_id = client.post(
+        "/api/listings",
+        headers=seller_hdr,
+        json={
+            "category_id": "cat-ed",
+            "title": "Engineering Drawing Kit",
+            "description": "Complete set",
+            "price_inr": 450,
+            "condition": "good",
+            "images": [{"storage_path": "seller-alert/kit.webp"}],
+        },
+    ).json()["listing"]["id"]
+
+    convo_id = client.post(
+        "/api/conversations", headers=buyer_hdr, json={"listing_id": listing_id}
+    ).json()["conversation"]["id"]
+
+    # First 3 unread messages should NOT trigger a Brevo email
+    for i in range(1, 4):
+        res = client.post(
+            f"/api/conversations/{convo_id}/messages",
+            headers=buyer_hdr,
+            json={"body": f"Message {i}"},
+        )
+        assert res.status_code == 201
+    assert sent_alerts == []
+
+    # 4th unread message (> 3) while seller is offline triggers exactly 1 Brevo email
+    res4 = client.post(
+        f"/api/conversations/{convo_id}/messages",
+        headers=buyer_hdr,
+        json={"body": "Message 4"},
+    )
+    assert res4.status_code == 201
+    assert len(sent_alerts) == 1
+    assert sent_alerts[0][0] == "seller-alert@heritageit.edu.in"
+    assert sent_alerts[0][1] == 4
+    assert sent_alerts[0][2].endswith("/inbox")
+
+    # 5th unread message within cooldown should NOT send another email
+    res5 = client.post(
+        f"/api/conversations/{convo_id}/messages",
+        headers=buyer_hdr,
+        json={"body": "Message 5"},
+    )
+    assert res5.status_code == 201
+    assert len(sent_alerts) == 1
+
+
+def test_no_pending_message_email_when_recipient_online_on_websocket(
+    client: TestClient, fake_db: FakePostgresDB, monkeypatch
+) -> None:
+    sent_alerts: list[tuple[str, int]] = []
+
+    async def fake_send_pending(
+        email: str, unread_count: int, _inbox_url: str, _settings
+    ) -> None:
+        sent_alerts.append((email, unread_count))
+
+    monkeypatch.setattr(
+        "api.routers.conversations.send_pending_messages_email", fake_send_pending
+    )
+
+    _seed_student(fake_db, "seller-on", "Seller")
+    _seed_student(fake_db, "buyer-on", "Buyer")
+    seller_tok = make_token("seller-on")
+    seller_hdr = {"Authorization": f"Bearer {seller_tok}"}
+    buyer_hdr = {"Authorization": f"Bearer {make_token('buyer-on')}"}
+
+    listing_id = client.post(
+        "/api/listings",
+        headers=seller_hdr,
+        json={
+            "category_id": "cat-ed",
+            "title": "Casio Calculator",
+            "description": "Clean",
+            "price_inr": 750,
+            "condition": "like_new",
+            "images": [{"storage_path": "seller-on/calc.webp"}],
+        },
+    ).json()["listing"]["id"]
+
+    convo_id = client.post(
+        "/api/conversations", headers=buyer_hdr, json={"listing_id": listing_id}
+    ).json()["conversation"]["id"]
+
+    with client.websocket_connect(f"/api/ws/inbox?token={seller_tok}"):
+        for i in range(1, 6):
+            res = client.post(
+                f"/api/conversations/{convo_id}/messages",
+                headers=buyer_hdr,
+                json={"body": f"Online ping {i}"},
+            )
+            assert res.status_code == 201
+
+    assert sent_alerts == []
+
+
