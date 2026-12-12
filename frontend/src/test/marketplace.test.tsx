@@ -46,7 +46,7 @@ describe('UniTrade Heritage Campus Marketplace', () => {
 
     // Landing page renders publicly with live listings
     await waitFor(() => {
-      expect(screen.getByText(/Keep it in the loop\./i)).toBeInTheDocument();
+      expect(screen.getByText(/Keep it in the Trade\./i)).toBeInTheDocument();
       expect(screen.getByText(/Omega Mini Drafter \+ A2 Drawing Sheet Tube/i)).toBeInTheDocument();
     });
 

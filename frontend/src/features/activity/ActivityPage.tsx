@@ -100,10 +100,10 @@ export function ActivityPage() {
   ];
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left Vertical Navigation Rail */}
-        <aside className="lg:col-span-3 rounded-panel bg-surface border border-border-subtle shadow-card p-3 flex flex-col gap-1">
+        {/* Navigation Rail (horizontal scrollable pills on mobile/tablet, vertical rail on desktop) */}
+        <aside className="lg:col-span-3 rounded-panel bg-surface border border-border-subtle shadow-card p-2 sm:p-3 flex flex-row lg:flex-col gap-1.5 overflow-x-auto lg:overflow-visible">
           {railItems.map((item) => {
             const Icon = item.icon;
             const active = view === item.id;
@@ -112,7 +112,7 @@ export function ActivityPage() {
                 key={item.id}
                 type="button"
                 onClick={() => setView(item.id)}
-                className={`flex items-center gap-3 px-4 py-3 rounded-control text-sm font-semibold transition-colors text-left ${
+                className={`shrink-0 whitespace-nowrap flex items-center gap-2.5 lg:gap-3 px-3.5 lg:px-4 py-2.5 lg:py-3 rounded-control text-xs sm:text-sm font-semibold transition-colors text-left ${
                   active
                     ? 'bg-brand text-white'
                     : 'text-ink-body hover:bg-surface-soft hover:text-ink'
@@ -124,11 +124,11 @@ export function ActivityPage() {
             );
           })}
 
-          <div className="my-2 border-t border-border-subtle" />
+          <div className="hidden lg:block my-2 border-t border-border-subtle" />
 
           <Link
             to="/profile"
-            className="flex items-center gap-3 px-4 py-3 rounded-control text-sm font-semibold text-ink-body hover:bg-surface-soft hover:text-ink transition-colors"
+            className="shrink-0 whitespace-nowrap flex items-center gap-2.5 lg:gap-3 px-3.5 lg:px-4 py-2.5 lg:py-3 rounded-control text-xs sm:text-sm font-semibold text-ink-body hover:bg-surface-soft hover:text-ink transition-colors"
           >
             <Settings className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>Profile Settings</span>

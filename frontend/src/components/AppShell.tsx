@@ -5,9 +5,12 @@ import {
   Activity,
   Bell,
   ChevronDown,
+  Home,
   LogOut,
   Menu,
   MessageSquare,
+  PlusCircle,
+  Search,
   Shield,
   User,
   X,
@@ -35,7 +38,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const unreadNotifs = notifications.filter((n) => !n.read_at);
 
   return (
-    <div className="min-h-screen flex flex-col bg-canvas text-ink">
+    <div className="min-h-screen flex flex-col bg-canvas text-ink overflow-x-hidden">
       {/* Global 72px Navigation Bar (matches mainpage.png: no navbar searchbox) */}
       <header className="sticky top-0 z-40 w-full h-[72px] bg-[#FAF4F2]/95 backdrop-blur border-b border-border-subtle/50">
         <div className="max-w-7xl mx-auto h-full px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
@@ -49,19 +52,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <NavLink
                 to="/browse"
                 className={({ isActive }) =>
-                  `inline-flex items-center gap-1 text-sm font-semibold transition-colors ${
-                    isActive ? 'text-brand' : 'text-ink-body hover:text-brand'
+                  `text-sm font-semibold text-brand hover:text-brand-hover transition-colors ${
+                    isActive ? 'underline underline-offset-4' : ''
                   }`
                 }
               >
-                <span>Marketplace</span>
-                <ChevronDown className="w-3.5 h-3.5 opacity-70" aria-hidden="true" />
+                Marketplace
               </NavLink>
               <NavLink
                 to={profile ? '/inbox' : '/login?redirect=/inbox'}
                 className={({ isActive }) =>
-                  `inline-flex items-center gap-1.5 text-sm font-semibold transition-colors ${
-                    isActive ? 'text-brand' : 'text-ink-body hover:text-brand'
+                  `inline-flex items-center gap-1.5 text-sm font-semibold text-brand hover:text-brand-hover transition-colors ${
+                    isActive ? 'underline underline-offset-4' : ''
                   }`
                 }
               >
@@ -75,8 +77,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <NavLink
                 to={profile ? '/activity' : '/login?redirect=/activity'}
                 className={({ isActive }) =>
-                  `text-sm font-semibold transition-colors ${
-                    isActive ? 'text-brand' : 'text-ink-body hover:text-brand'
+                  `text-sm font-semibold text-brand hover:text-brand-hover transition-colors ${
+                    isActive ? 'underline underline-offset-4' : ''
                   }`
                 }
               >
@@ -84,7 +86,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </NavLink>
               <a
                 href="/#about-section"
-                className="text-sm font-semibold text-ink-body hover:text-brand transition-colors"
+                className="text-sm font-semibold text-brand hover:text-brand-hover transition-colors"
               >
                 About
               </a>
@@ -92,8 +94,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <NavLink
                   to="/admin"
                   className={({ isActive }) =>
-                    `inline-flex items-center gap-1 text-sm font-semibold transition-colors ${
-                      isActive ? 'text-brand' : 'text-ink-secondary hover:text-brand'
+                    `inline-flex items-center gap-1 text-sm font-semibold text-brand hover:text-brand-hover transition-colors ${
+                      isActive ? 'underline underline-offset-4' : ''
                     }`
                   }
                 >
@@ -128,7 +130,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   {notifOpen && (
                     <div
                       onMouseLeave={() => setNotifOpen(false)}
-                      className="absolute right-0 mt-2 w-72 rounded-[16px] bg-surface border border-border-subtle shadow-card-hover p-3 z-50"
+                      className="absolute right-0 mt-2 w-[min(18rem,calc(100vw-2rem))] rounded-[16px] bg-surface border border-border-subtle shadow-card-hover p-3 z-50"
                     >
                       <p className="text-xs font-bold text-ink pb-2 border-b border-border-subtle">
                         Notifications
@@ -276,21 +278,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <Link
               to="/browse"
               onClick={() => setMobileNavOpen(false)}
-              className="px-3 py-2 rounded-control text-sm font-semibold text-ink hover:bg-surface-muted"
+              className="px-3 py-2 rounded-control text-sm font-semibold text-brand hover:bg-surface-muted"
             >
               Marketplace
             </Link>
             <Link
               to={profile ? '/sell' : '/login?redirect=/sell'}
               onClick={() => setMobileNavOpen(false)}
-              className="px-3 py-2 rounded-control text-sm font-semibold text-ink hover:bg-surface-muted"
+              className="px-3 py-2 rounded-control text-sm font-semibold text-brand hover:bg-surface-muted"
             >
               Sell Something
             </Link>
             <Link
               to={profile ? '/inbox' : '/login?redirect=/inbox'}
               onClick={() => setMobileNavOpen(false)}
-              className="px-3 py-2 rounded-control text-sm font-semibold text-ink hover:bg-surface-muted flex items-center justify-between"
+              className="px-3 py-2 rounded-control text-sm font-semibold text-brand hover:bg-surface-muted flex items-center justify-between"
             >
               <span>Messages</span>
               {profile && unreadCount > 0 && (
@@ -302,7 +304,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <Link
               to={profile ? '/activity' : '/login?redirect=/activity'}
               onClick={() => setMobileNavOpen(false)}
-              className="px-3 py-2 rounded-control text-sm font-semibold text-ink hover:bg-surface-muted"
+              className="px-3 py-2 rounded-control text-sm font-semibold text-brand hover:bg-surface-muted"
             >
               My Activity
             </Link>
@@ -320,7 +322,75 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </header>
 
       {/* Main Content */}
-      <main className="flex-1">{children}</main>
+      <main className="flex-1 pb-20 md:pb-0">{children}</main>
+
+      {/* Mobile Bottom Navigation Bar (< 768px) */}
+      <nav
+        aria-label="Mobile Navigation"
+        className="md:hidden fixed bottom-0 inset-x-0 z-40 h-16 bg-surface/95 backdrop-blur border-t border-border-subtle px-2 flex items-center justify-around"
+      >
+        <NavLink
+          to="/"
+          end
+          className={({ isActive }) =>
+            `flex flex-col items-center justify-center gap-0.5 min-w-[56px] min-h-[44px] text-[11px] font-semibold transition-colors ${
+              isActive ? 'text-brand' : 'text-ink-secondary'
+            }`
+          }
+        >
+          <Home className="w-5 h-5" aria-hidden="true" />
+          <span>Home</span>
+        </NavLink>
+        <NavLink
+          to="/browse"
+          className={({ isActive }) =>
+            `flex flex-col items-center justify-center gap-0.5 min-w-[56px] min-h-[44px] text-[11px] font-semibold transition-colors ${
+              isActive ? 'text-brand' : 'text-ink-secondary'
+            }`
+          }
+        >
+          <Search className="w-5 h-5" aria-hidden="true" />
+          <span>Browse</span>
+        </NavLink>
+        <NavLink
+          to={profile ? '/sell' : '/login?redirect=/sell'}
+          className={({ isActive }) =>
+            `flex flex-col items-center justify-center gap-0.5 min-w-[56px] min-h-[44px] text-[11px] font-semibold transition-colors ${
+              isActive ? 'text-brand' : 'text-ink-secondary'
+            }`
+          }
+        >
+          <PlusCircle className="w-5 h-5 text-brand" aria-hidden="true" />
+          <span>Sell</span>
+        </NavLink>
+        <NavLink
+          to={profile ? '/inbox' : '/login?redirect=/inbox'}
+          className={({ isActive }) =>
+            `relative flex flex-col items-center justify-center gap-0.5 min-w-[56px] min-h-[44px] text-[11px] font-semibold transition-colors ${
+              isActive ? 'text-brand' : 'text-ink-secondary'
+            }`
+          }
+        >
+          <MessageSquare className="w-5 h-5" aria-hidden="true" />
+          {profile && unreadCount > 0 && (
+            <span className="absolute top-1 right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-brand text-white text-[10px] font-bold leading-4 text-center tabular-nums">
+              {unreadCount}
+            </span>
+          )}
+          <span>Messages</span>
+        </NavLink>
+        <NavLink
+          to={profile ? '/activity' : '/login?redirect=/activity'}
+          className={({ isActive }) =>
+            `flex flex-col items-center justify-center gap-0.5 min-w-[56px] min-h-[44px] text-[11px] font-semibold transition-colors ${
+              isActive ? 'text-brand' : 'text-ink-secondary'
+            }`
+          }
+        >
+          <Activity className="w-5 h-5" aria-hidden="true" />
+          <span>Activity</span>
+        </NavLink>
+      </nav>
     </div>
   );
 }

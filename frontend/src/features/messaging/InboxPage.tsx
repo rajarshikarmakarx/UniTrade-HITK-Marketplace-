@@ -172,11 +172,11 @@ export function InboxPage() {
   );
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-      <div className="grid grid-cols-1 lg:grid-cols-12 rounded-panel bg-surface border border-border-subtle shadow-card overflow-hidden min-h-[74vh]">
+    <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-8">
+      <div className="grid grid-cols-1 lg:grid-cols-12 rounded-panel bg-surface border border-border-subtle shadow-card overflow-hidden h-[calc(100dvh-10rem)] md:h-[74vh] min-h-[480px]">
         {/* Left Sidebar: Threads (~35% = 4 cols) */}
         <aside
-          className={`lg:col-span-4 border-b lg:border-b-0 lg:border-r border-border-subtle flex flex-col bg-surface ${
+          className={`lg:col-span-4 border-b lg:border-b-0 lg:border-r border-border-subtle flex flex-col bg-surface min-h-0 ${
             conversationId ? 'hidden lg:flex' : 'flex'
           }`}
         >
@@ -279,7 +279,7 @@ export function InboxPage() {
 
         {/* Right Panel: Active Thread (~65% = 8 cols) */}
         <section
-          className={`lg:col-span-8 flex flex-col justify-between bg-surface-soft/50 ${
+          className={`lg:col-span-8 flex flex-col justify-between bg-surface-soft/50 min-h-0 ${
             conversationId ? 'flex' : 'hidden lg:flex'
           }`}
         >
@@ -369,7 +369,7 @@ export function InboxPage() {
               </div>
 
               {/* Messages Feed */}
-              <div className="flex-1 p-5 flex flex-col gap-3 overflow-y-auto max-h-[54vh]">
+              <div className="flex-1 min-h-0 p-4 sm:p-5 flex flex-col gap-3 overflow-y-auto">
                 {hasMoreHistory && (
                   <button
                     type="button"

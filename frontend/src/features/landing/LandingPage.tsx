@@ -117,11 +117,11 @@ export function LandingPage() {
     <div className="flex flex-col">
       {/* FULL-BLEED HERO BANNER (matches mainpage.png) */}
       <section className="relative overflow-hidden bg-gradient-to-r from-[#FAF4F2] via-[#F7E8E5] to-[#F3DFDC]">
-        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 min-h-[300px] sm:min-h-[350px] lg:min-h-[380px] flex items-center">
-          {/* Full-height Watercolor Campus Illustration (unclipped spire-to-lawn, seamless left alpha mask) */}
+        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 md:py-0 md:min-h-[340px] lg:min-h-[380px] flex items-center">
+          {/* Full-height Watercolor Campus Illustration (hidden on narrow mobile like Responsive Preview so buttons & title stay crisp) */}
           <div
             aria-hidden="true"
-            className="pointer-events-none select-none absolute inset-y-0 right-0 flex justify-end overflow-hidden"
+            className="hidden md:flex pointer-events-none select-none absolute inset-y-0 right-0 justify-end overflow-hidden md:max-w-[66%] lg:max-w-none"
             style={{
               maskImage: 'linear-gradient(to right, transparent 0%, black 24%, black 100%)',
               WebkitMaskImage: 'linear-gradient(to right, transparent 0%, black 24%, black 100%)',
@@ -130,33 +130,33 @@ export function LandingPage() {
             <img
               src="/campus-clocktower.jpg"
               alt=""
-              className="h-full w-auto max-w-none object-contain object-right-bottom mix-blend-multiply contrast-[1.04] saturate-[1.08] opacity-25 sm:opacity-55 md:opacity-100"
+              className="h-full w-auto max-w-none object-contain object-right-bottom mix-blend-multiply contrast-[1.04] saturate-[1.08]"
             />
           </div>
 
-          <div className="relative z-10 w-full py-10 sm:py-12 grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
+          <div className="relative z-10 w-full md:py-12 grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
             {/* Left Copy & CTAs */}
             <div className="md:col-span-6 flex flex-col gap-3.5">
-              <h1 className="text-[36px] sm:text-[46px] leading-[1.08] font-extrabold tracking-[-0.025em] text-brand">
+              <h1 className="text-[34px] sm:text-[42px] lg:text-[46px] leading-[1.08] font-extrabold tracking-[-0.025em] text-brand">
                 Buy. Sell.
                 <br />
                 Keep it in the Trade.
               </h1>
-              <p className="text-base sm:text-[17px] text-[#2F2022] max-w-[330px] leading-[1.45]">
+              <p className="text-[15px] sm:text-[17px] text-[#2F2022] max-w-[330px] leading-[1.45]">
                 The HITK marketplace for students, by students.
               </p>
 
-              <div className="flex flex-wrap items-center gap-3 pt-2">
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-2">
                 <Link
                   to="/browse"
-                  className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-control bg-brand text-white text-sm font-semibold hover:bg-brand-hover transition-colors shadow-sm"
+                  className="w-full sm:w-auto min-h-[44px] inline-flex items-center justify-center gap-2 px-6 py-3 rounded-control bg-brand text-white text-sm font-semibold hover:bg-brand-hover transition-colors shadow-sm"
                 >
                   <span>Browse Listings</span>
                   <ArrowRight className="w-4 h-4" aria-hidden="true" />
                 </Link>
                 <Link
                   to={isAuthenticated ? '/sell' : '/login?redirect=/sell'}
-                  className="inline-flex items-center justify-center px-6 py-3 rounded-control bg-surface/90 border border-brand/45 text-ink text-sm font-semibold hover:bg-brand-tint/40 transition-colors"
+                  className="w-full sm:w-auto min-h-[44px] inline-flex items-center justify-center px-6 py-3 rounded-control bg-surface/90 border border-brand/45 text-ink text-sm font-semibold hover:bg-brand-tint/40 transition-colors"
                 >
                   Sell Something
                 </Link>
@@ -164,7 +164,7 @@ export function LandingPage() {
             </div>
 
             {/* Center-Right Handwritten Callout floating in open rose sky left of the clocktower spire */}
-            <div className="hidden md:flex md:col-span-6 items-start justify-start self-start pt-1 pl-4 lg:pl-12">
+            <div className="hidden lg:flex md:col-span-6 items-start justify-start self-start pt-1 pl-12">
               <div className="inline-flex items-start gap-1.5 select-none">
                 <p className="font-script text-[26px] text-[#3B2628] -rotate-6 leading-tight">
                   Good things
@@ -202,7 +202,7 @@ export function LandingPage() {
           className="flex flex-col sm:flex-row items-stretch gap-3"
         >
           {/* Crisp White Search Input */}
-          <div className="relative flex-1 flex items-center bg-surface rounded-[12px] border border-border-subtle shadow-card h-12">
+          <div className="relative w-full sm:flex-1 h-12 shrink-0 flex items-center bg-surface rounded-[12px] border border-border-subtle shadow-card">
             <Search className="w-4 h-4 text-ink-muted absolute left-4" aria-hidden="true" />
             <input
               type="search"
@@ -210,7 +210,7 @@ export function LandingPage() {
               onChange={(e) => setHeroSearch(e.target.value)}
               placeholder="Search for items.."
               aria-label="Search for items"
-              className="w-full h-full pl-11 pr-4 rounded-[12px] bg-transparent text-sm text-ink placeholder:text-ink-muted focus:outline-none focus:ring-2 focus:ring-brand/25"
+              className="w-full h-12 pl-11 pr-4 rounded-[12px] bg-transparent text-sm text-ink placeholder:text-ink-muted focus:outline-none focus:ring-2 focus:ring-brand/25"
             />
           </div>
 

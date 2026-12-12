@@ -142,8 +142,8 @@ export function BrowsePage() {
           </h1>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="relative flex-1 min-w-[220px] sm:w-64">
+        <div className="flex flex-wrap items-center gap-2.5 w-full md:w-auto">
+          <div className="relative w-full sm:flex-1 sm:min-w-[220px] md:w-64">
             <Search
               className="w-4 h-4 text-ink-muted absolute left-3.5 top-1/2 -translate-y-1/2"
               aria-hidden="true"
@@ -154,7 +154,7 @@ export function BrowsePage() {
               onChange={(e) => setQueryInput(e.target.value)}
               placeholder="Search drafter, kettle, cycle..."
               aria-label="Search listings"
-              className="w-full pl-10 pr-4 py-2.5 rounded-full bg-surface border border-border-subtle text-sm text-ink placeholder:text-ink-muted focus:border-brand focus:outline-none"
+              className="w-full min-h-[44px] pl-10 pr-4 py-2 rounded-full bg-surface border border-border-subtle text-sm text-ink placeholder:text-ink-muted focus:border-brand focus:outline-none"
             />
           </div>
 
@@ -165,7 +165,7 @@ export function BrowsePage() {
               setSort(e.target.value as 'newest' | 'price_asc' | 'price_desc');
               setPage(1);
             }}
-            className="px-3.5 py-2.5 rounded-control bg-surface border border-border-subtle text-sm font-semibold text-ink focus:border-brand focus:outline-none"
+            className="flex-1 sm:flex-initial min-h-[44px] px-3.5 py-2 rounded-control bg-surface border border-border-subtle text-sm font-semibold text-ink focus:border-brand focus:outline-none"
           >
             <option value="newest">Sort by: Newest</option>
             <option value="price_asc">Price: Low to High</option>
@@ -176,7 +176,7 @@ export function BrowsePage() {
             type="button"
             onClick={() => setFiltersOpen((v) => !v)}
             aria-expanded={filtersOpen}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-control border text-sm font-semibold transition-colors ${
+            className={`min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-control border text-sm font-semibold transition-colors ${
               filtersOpen || condition || minPrice || maxPrice
                 ? 'bg-brand-tint border-brand/30 text-brand'
                 : 'bg-surface border-border-subtle text-ink hover:bg-surface-muted'
