@@ -90,6 +90,52 @@ async function apiFetch<T>(
 
 // ---- AUTH ----
 
+export async function getAuthConfig(): Promise<{ dev_login_enabled: boolean }> {
+  if (isDemoMode) return { dev_login_enabled: true };
+  try {
+    return await apiFetch<{ dev_login_enabled: boolean }>('/auth/config');
+  } catch {
+    return { dev_login_enabled: false };
+  }
+}
+
+export async function devLogin(
+  email: string,
+  password: string,
+  isAdmin = false
+): Promise<{ isNewUser: boolean }> {
+  const normalized = email.trim().toLowerCase();
+  if (isDemoMode) {
+    const domain = normalized.split('@')[1]?.toLowerCase() ?? '';
+    if (!DEMO_ALLOWED_DOMAINS.includes(domain)) {
+      throw new Error(
+        `Only verified college emails (${DEMO_ALLOWED_DOMAINS.map((d) => '@' + d).join(', ')}) can register or log in.`
+      );
+    }
+    const state = loadDemoState();
+    const isNew = normalized.includes('new');
+    const userId = isNew
+      ? `demo-user-${Date.now()}`
+      : normalized.startsWith('test.buyer')
+      ? 'demo-test-buyer'
+      : 'demo-student-1';
+    state.currentUserId = userId;
+    saveDemoState(state);
+    return { isNewUser: isNew };
+  }
+
+  const res = await apiFetch<{
+    access_token: string;
+    refresh_token: string;
+    is_new_user: boolean;
+  }>('/auth/dev-login', {
+    method: 'POST',
+    body: JSON.stringify({ email: normalized, password, is_admin: isAdmin }),
+  });
+  setStoredTokens(res.access_token, res.refresh_token);
+  return { isNewUser: res.is_new_user };
+}
+
 export async function checkEmailAndSendOtp(email: string): Promise<void> {
   const normalized = email.trim().toLowerCase();
   if (isDemoMode) {
@@ -994,6 +1040,10 @@ export function createInboxWebSocketUrl(): string | null {
   if (isDemoMode) return null;
   const { accessToken } = getStoredTokens();
   if (!accessToken) return null;
+  if (API_BASE.startsWith('http://') || API_BASE.startsWith('https://')) {
+    const wsBase = API_BASE.replace(/^http/, 'ws').replace(/\/$/, '');
+    return `${wsBase}/ws/inbox?token=${encodeURIComponent(accessToken)}`;
+  }
   const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
   return `${proto}//${window.location.host}${API_BASE}/ws/inbox?token=${encodeURIComponent(accessToken)}`;
 }

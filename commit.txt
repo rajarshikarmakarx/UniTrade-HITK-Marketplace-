@@ -1,15 +1,20 @@
-feat: rebrand to UniTrade and migrate from Supabase to PostgreSQL, Brevo OTP, and Docker
+feat: dual R2/local storage, dev auth, realtime WebSocket chat, and warm UniTrade UI revamp
 
-- Rebrand project from QuadMart ([Q]) to UniTrade ([U]) across frontend UI, HTML title, package.json, API metadata, tests, and README
-- Replace Supabase schema and Vercel config (supabase/, vercel.json) with pure PostgreSQL migrations (db/migrations/):
-  - Add users, otp_codes, refresh_tokens, categories, listings (tsvector + pg_trgm), listing_images, conversations, messages, saved_listings, reports, admin_audit_log, notifications, and rate_limits
-  - Add search_listings SQL function, message metadata trigger, and atomic check_and_increment_rate_limit function
-- Migrate FastAPI backend (api/) to psycopg_pool + self-contained auth & realtime:
-  - Add Brevo transactional email OTP delivery (/api/auth/request-otp, /api/auth/verify-otp) restricted to @heritageit.edu.in with 10-min expiry, 5/hr request limit, and 5-attempt lockout
-  - Issue HS256 JWT access & refresh tokens with logout revocation and suspension checks
-  - Add public browse/search/detail endpoints, multipart image uploads (/api/uploads/listing-image, served via /api/media), and WebSocket real-time chat (/api/ws/inbox)
-  - Update pytest suite against FakePostgresDB (5/5 passing)
-- Update React frontend (frontend/):
-  - Remove @supabase/supabase-js and replace Supabase client/Realtime with FastAPI REST, JWT refresh retry (authStorage.ts), and WebSocket inbox updates
-  - Restore interactive tabbed live marketplace preview on LandingPage and update Vitest suite (7/7 passing)
-- Add Docker deployment setup (docker-compose.yml, api/Dockerfile, frontend/Dockerfile, frontend/nginx.conf) bundling PostgreSQL, FastAPI, and Nginx
+- Storage & Media Pipeline (api/core/storage.py, api/routers/listings.py, docker-compose.yml):
+  - Add pluggable StorageBackend supporting local filesystem storage (/api/media) for local testing and Cloudflare R2 S3-compatible buckets (boto3) via STORAGE_BACKEND=r2 for production
+  - Validate user-scoped storage_path and thumb_path prefixes against local media URLs and R2_PUBLIC_BASE_URL
+- Auth, Config & Database Fixes (api/core/config.py, api/core/rate_limit.py, api/routers/auth.py, db/migrations/0002_functions_and_triggers.sql):
+  - Resolve Pydantic Settings env_file from project root (.env) and document JWT/auth, domain/roll regex, storage, and frontend env vars in .env.example and README.md
+  - Add GET /api/auth/config and POST /api/auth/dev-login gated by ALLOW_DEV_LOGIN with Student, Test Buyer, and Admin dev quick-login presets on LoginPage
+  - Replace make_interval(secs => ...) SQL call and enforce atomic upsert rate limiting directly in api/core/rate_limit.py to fix listing creation 500 error
+  - Replace search_listings() empty-text branch bug with explicit filtered SQL query in GET /api/listings so newly created listings appear immediately in marketplace feeds
+  - Update backend pytest suite for R2/local storage, dev login, and real-time messaging
+- Real-Time WebSocket Messaging (api/routers/conversations.py, frontend/src/app/AuthContext.tsx, frontend/src/features/messaging/InboxPage.tsx):
+  - Broadcast WebSocket message.created and conversation.updated events, update conversation metadata/read timestamps on send, and handle ping/pong heartbeats
+  - Add auto-reconnecting authenticated WebSocket listener in AuthContext to invalidate React Query caches (conversations, messages, unread counts) without page reloads
+- Frontend Editorial Light UI Revamp (frontend/):
+  - Replace dark theme with warm cream (#FAF4F2), crisp white (#FFFFFF), deep burgundy (#731420), and blush (#F5E4E6 / #F2D5D8) palette, Plus Jakarta Sans + Caveat typography, and rounded card tokens in tailwind.config.js and index.css
+  - Add BrandMark interlocking loop emblem and generated campus watercolor clocktower hero artwork (frontend/public/campus-clocktower.jpg)
+  - Revamp AppShell (clean top nav without navbar searchbox, unread pill, notifications, avatar dropdown), LandingPage (full-bleed clocktower hero with mix-blend-multiply and alpha mask, split search & warm sand All Categories dropdown, 4-column Recently Added grid, and Category tiles), ListingCard, BrowsePage, ListingDetailPage, SellPage, InboxPage, ActivityPage, LoginPage, OnboardingPage, ProfilePage, and AdminPage
+  - Replace legacy QuadMart reference files in ui/ with ui/uniloop_ui_design_specification.md, ui/4248477c-9314-40c4-acfe-fa803f0c13fe.png, and ui/mainpage.png
+  - Update Vitest suite in frontend/src/test/marketplace.test.tsx (8/8 passing)

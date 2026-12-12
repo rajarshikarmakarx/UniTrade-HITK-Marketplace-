@@ -1,11 +1,6 @@
 import { Link } from 'react-router-dom';
 import { Heart } from 'lucide-react';
-import {
-  conditionLabel,
-  conditionToneClass,
-  formatInr,
-  formatRelativeTime,
-} from '../lib/format';
+import { formatInr } from '../lib/format';
 import type { Listing } from '../types/domain';
 
 interface ListingCardProps {
@@ -16,78 +11,65 @@ interface ListingCardProps {
 
 export function ListingCard({ listing, isSaved, onToggleSave }: ListingCardProps) {
   const thumb = listing.cover_thumb_path || listing.cover_storage_path;
+  const isSold = listing.status === 'sold';
 
   return (
-    <article className="group h-full flex flex-col justify-between rounded-lg bg-dark-surface-container-low border border-dark-outline-variant hover:border-accent transition-colors duration-state-change overflow-hidden">
-      <Link to={`/listings/${listing.id}`} className="flex flex-col flex-1">
-        {/* Image Cover */}
-        <div className="relative aspect-[16/10] w-full bg-dark-surface-container overflow-hidden border-b border-dark-outline-variant">
+    <article className="group h-full flex flex-col rounded-card bg-surface border border-border-subtle shadow-card hover:shadow-card-hover transition-all duration-150 p-3">
+      {/* 4:3 Image Container with floating heart (top-right) & status pill (bottom-left) */}
+      <div className="relative aspect-[4/3] w-full rounded-[12px] bg-surface-muted overflow-hidden border border-border-subtle/70">
+        <Link to={`/listings/${listing.id}`} className="block w-full h-full">
           {thumb ? (
             <img
               src={thumb}
               alt={listing.title}
               loading="lazy"
-              className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-surface-enter"
+              className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-200"
             />
           ) : (
-            <div className="w-full h-full flex items-center justify-center font-mono text-xs text-dark-on-surface-variant">
-              [U] NO PHOTO
+            <div className="w-full h-full flex items-center justify-center text-xs font-semibold text-ink-muted">
+              No Photo
             </div>
           )}
-          {listing.status === 'sold' && (
-            <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded bg-dark-surface/90 border border-warning text-warning font-mono text-xs font-semibold">
-              SOLD
-            </span>
-          )}
-        </div>
+        </Link>
 
-        {/* Body */}
-        <div className="p-gutter-md flex flex-col gap-2 flex-1">
-          <div className="flex items-center justify-between gap-2">
-            <span className="px-2 py-0.5 rounded bg-dark-surface-container-high text-dark-primary font-mono text-xs truncate">
-              {listing.category_name}
-            </span>
-            <span className={`font-mono text-xs shrink-0 ${conditionToneClass(listing.condition)}`}>
-              {conditionLabel(listing.condition)}
-            </span>
-          </div>
+        {/* Floating Wishlist Heart (top-right) */}
+        <button
+          type="button"
+          onClick={(e) => {
+            e.preventDefault();
+            onToggleSave(listing.id, isSaved);
+          }}
+          aria-label={isSaved ? 'Remove from saved listings' : 'Save listing'}
+          className="absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-surface/95 shadow-sm border border-border-subtle flex items-center justify-center text-brand transition-transform hover:scale-105"
+        >
+          <Heart className={`w-4 h-4 ${isSaved ? 'fill-current' : ''}`} aria-hidden="true" />
+        </button>
 
-          <h2 className="font-title text-base font-semibold text-dark-on-surface line-clamp-2">
-            {listing.title}
-          </h2>
+        {/* Floating Status Pill (bottom-left) */}
+        <span
+          className={`absolute bottom-2.5 left-2.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+            isSold
+              ? 'bg-status-sold-bg text-status-sold-text'
+              : 'bg-status-available-bg text-status-available-text'
+          }`}
+        >
+          {isSold ? 'Sold' : 'Available'}
+        </span>
+      </div>
 
-          <p className="font-mono text-xs text-dark-on-surface-variant mt-auto pt-1 truncate">
-            {listing.seller_academic_year} • {formatRelativeTime(listing.created_at)}
-          </p>
-        </div>
-      </Link>
-
-      {/* Footer */}
-      <div className="px-gutter-md py-3 border-t border-dark-outline-variant flex items-center justify-between gap-2">
-        <span className="font-headline text-xl font-semibold text-dark-on-surface tabular-nums">
+      {/* Card Footer */}
+      <Link to={`/listings/${listing.id}`} className="pt-3 px-1 pb-1 flex flex-col gap-0.5 flex-1">
+        <h2 className="text-[15px] font-bold text-ink line-clamp-1 group-hover:text-brand transition-colors">
+          {listing.title}
+        </h2>
+        <span className="text-[18px] font-extrabold text-brand tabular-nums">
           {formatInr(listing.price_inr)}
         </span>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => onToggleSave(listing.id, isSaved)}
-            aria-label={isSaved ? 'Remove from saved listings' : 'Save listing'}
-            className={`inline-flex items-center justify-center w-10 h-10 rounded border transition-colors duration-state-change ${
-              isSaved
-                ? 'bg-dark-primary-container/20 border-accent text-dark-primary'
-                : 'bg-dark-surface-container border-dark-outline-variant text-dark-on-surface-variant hover:text-dark-on-surface'
-            }`}
-          >
-            <Heart className={`w-4 h-4 ${isSaved ? 'fill-current' : ''}`} aria-hidden="true" />
-          </button>
-          <Link
-            to={`/listings/${listing.id}`}
-            className="inline-flex items-center justify-center px-3 min-h-[40px] rounded bg-dark-primary-container text-dark-on-primary-container text-sm font-medium hover:opacity-90"
-          >
-            View
-          </Link>
-        </div>
-      </div>
+        <p className="text-xs font-medium text-ink-secondary truncate mt-auto pt-0.5">
+          {listing.seller_academic_year}
+          {listing.seller_department ? ` • ${listing.seller_department}` : ''}
+        </p>
+      </Link>
     </article>
   );
 }

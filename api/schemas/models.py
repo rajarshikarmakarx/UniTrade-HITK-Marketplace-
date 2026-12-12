@@ -42,6 +42,11 @@ class VerifyOtpRequest(CheckEmailRequest):
     otp: str = Field(min_length=6, max_length=6, pattern=r"^\d{6}$")
 
 
+class DevLoginRequest(CheckEmailRequest):
+    password: str = Field(min_length=1, max_length=200)
+    is_admin: bool = False
+
+
 class RefreshTokenRequest(BaseModel):
     refresh_token: str = Field(min_length=16, max_length=500)
 

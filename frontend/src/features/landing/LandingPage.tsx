@@ -1,710 +1,348 @@
-import { useState } from 'react';
+import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  Armchair,
   ArrowRight,
-  Lock,
-  MapPin,
-  MessageSquare,
-  School,
-  ShieldCheck,
-  Store,
-  Verified,
-  Wallet,
+  Bike,
+  BookOpen,
+  ChevronDown,
+  FlaskConical,
+  Home,
+  Laptop,
+  LayoutGrid,
+  PencilRuler,
+  Search,
+  Star,
 } from 'lucide-react';
 import { useAuth } from '../../app/AuthContext';
-import { getCategories, searchListings } from '../../lib/marketplaceApi';
+import { ListingCard } from '../../components/ListingCard';
 import {
-  conditionLabel,
-  conditionToneClass,
-  formatInr,
-  formatRelativeTime,
-} from '../../lib/format';
-import type { Listing } from '../../types/domain';
+  getCategories,
+  getSavedListingIds,
+  searchListings,
+  toggleSaveListing,
+} from '../../lib/marketplaceApi';
 
-type HeroTab = 'all' | 'hostel' | 'gear' | 'books' | 'chat';
+const CATEGORY_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
+  'hostel-essentials': Home,
+  'engineering-drawing-kits': PencilRuler,
+  'lab-essentials': FlaskConical,
+  'books-academic-materials': BookOpen,
+  electronics: Laptop,
+  furniture: Armchair,
+  cycles: Bike,
+  miscellaneous: LayoutGrid,
+};
+
+const SHORT_CATEGORY_LABELS: Record<string, string> = {
+  'hostel-essentials': 'Hostel Essentials',
+  'engineering-drawing-kits': 'Drawing Kits',
+  'lab-essentials': 'Lab Essentials',
+  'books-academic-materials': 'Books',
+  electronics: 'Electronics',
+  furniture: 'Furniture',
+  cycles: 'Cycles',
+  miscellaneous: 'Misc',
+};
 
 export function LandingPage() {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, profile } = useAuth();
   const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState<HeroTab>('all');
+  const queryClient = useQueryClient();
+
+  const [heroSearch, setHeroSearch] = useState('');
+  const [heroCategory, setHeroCategory] = useState('');
 
   const { data: categories = [] } = useQuery({
     queryKey: ['categories'],
     queryFn: getCategories,
   });
 
-  const { data: listingsData, isLoading } = useQuery({
-    queryKey: ['landing-preview-listings'],
-    queryFn: () => searchListings({ sort: 'newest', page: 1, pageSize: 24 }),
+  const { data: savedIds = [] } = useQuery({
+    queryKey: ['saved-ids', profile?.id],
+    queryFn: () => getSavedListingIds(profile!.id),
+    enabled: Boolean(profile?.id),
   });
 
-  const allItems = listingsData?.items || [];
-  const totalCount = listingsData?.total || allItems.length;
+  const {
+    data: listingsData,
+    isLoading,
+    isError,
+    error,
+  } = useQuery({
+    queryKey: ['landing-preview-listings'],
+    queryFn: () => searchListings({ sort: 'newest', page: 1, pageSize: 8 }),
+  });
 
-  const hostelItems = allItems
-    .filter((i) => i.category_slug === 'hostel-essentials' || i.category_slug === 'furniture')
-    .slice(0, 3);
-  const gearItems = allItems
-    .filter((i) => i.category_slug === 'engineering-drawing-kits' || i.category_slug === 'lab-essentials')
-    .slice(0, 3);
-  const booksTechItems = allItems
-    .filter((i) => i.category_slug === 'books-academic-materials' || i.category_slug === 'electronics')
-    .slice(0, 3);
+  const saveMutation = useMutation({
+    mutationFn: ({ id, isSaved }: { id: string; isSaved: boolean }) =>
+      toggleSaveListing(profile!.id, id, isSaved),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['saved-ids', profile?.id] });
+      void queryClient.invalidateQueries({ queryKey: ['saved-listings', profile?.id] });
+    },
+  });
 
-  const handleBuyOrChat = (listingId: string) => {
-    if (!isAuthenticated) {
-      navigate(`/login?redirect=${encodeURIComponent(`/listings/${listingId}`)}`);
+  const handleToggleSave = (listingId: string, isSaved: boolean) => {
+    if (!profile) {
+      navigate('/login?redirect=/');
       return;
     }
-    navigate(`/listings/${listingId}`);
+    saveMutation.mutate({ id: listingId, isSaved });
   };
+
+  const navigateWithFilters = (qValue: string, categorySlug: string) => {
+    const q = qValue.trim();
+    if (categorySlug && !q) {
+      navigate(`/category/${categorySlug}`);
+      return;
+    }
+    const sp = new URLSearchParams();
+    if (q) sp.set('q', q);
+    if (categorySlug) sp.set('category', categorySlug);
+    const qs = sp.toString();
+    navigate(qs ? `/browse?${qs}` : '/browse');
+  };
+
+  const handleHeroSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    navigateWithFilters(heroSearch, heroCategory);
+  };
+
+  const recentItems = (listingsData?.items || []).slice(0, 4);
+  const savedSet = new Set(savedIds);
 
   return (
     <div className="flex flex-col">
-      {/* HERO SECTION */}
-      <section className="pt-14 pb-12 px-gutter-md sm:px-gutter-lg">
-        <div className="max-w-6xl mx-auto flex flex-col items-center text-center gap-gutter-lg">
-          <h1 className="font-display text-3xl sm:text-5xl md:text-[56px] md:leading-[62px] tracking-[-1.2px] font-bold text-dark-on-surface max-w-3xl text-balance">
-            The campus marketplace built for students, by students.
-          </h1>
-          <p className="text-base sm:text-[17px] leading-relaxed text-dark-on-surface-variant max-w-2xl">
-            Browse used hostel essentials, ED kits, lab coats, books, and cycles for sale across Heritage Institute of Technology. Sign in with your{' '}
-            <span className="font-mono text-dark-primary">@heritageit.edu.in</span> email when you're ready to buy or sell.
-          </p>
+      {/* FULL-BLEED HERO BANNER (matches mainpage.png) */}
+      <section className="relative overflow-hidden bg-gradient-to-r from-[#FAF4F2] via-[#F7E8E5] to-[#F3DFDC]">
+        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 min-h-[300px] sm:min-h-[350px] lg:min-h-[380px] flex items-center">
+          {/* Full-height Watercolor Campus Illustration (unclipped spire-to-lawn, seamless left alpha mask) */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none select-none absolute inset-y-0 right-0 flex justify-end overflow-hidden"
+            style={{
+              maskImage: 'linear-gradient(to right, transparent 0%, black 24%, black 100%)',
+              WebkitMaskImage: 'linear-gradient(to right, transparent 0%, black 24%, black 100%)',
+            }}
+          >
+            <img
+              src="/campus-clocktower.jpg"
+              alt=""
+              className="h-full w-auto max-w-none object-contain object-right-bottom mix-blend-multiply contrast-[1.04] saturate-[1.08] opacity-25 sm:opacity-55 md:opacity-100"
+            />
+          </div>
 
-          <div className="flex flex-wrap items-center justify-center gap-gutter-md pt-1">
+          <div className="relative z-10 w-full py-10 sm:py-12 grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
+            {/* Left Copy & CTAs */}
+            <div className="md:col-span-6 flex flex-col gap-3.5">
+              <h1 className="text-[36px] sm:text-[46px] leading-[1.08] font-extrabold tracking-[-0.025em] text-brand">
+                Buy. Sell.
+                <br />
+                Keep it in the Trade.
+              </h1>
+              <p className="text-base sm:text-[17px] text-[#2F2022] max-w-[330px] leading-[1.45]">
+                The HITK marketplace for students, by students.
+              </p>
+
+              <div className="flex flex-wrap items-center gap-3 pt-2">
+                <Link
+                  to="/browse"
+                  className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-control bg-brand text-white text-sm font-semibold hover:bg-brand-hover transition-colors shadow-sm"
+                >
+                  <span>Browse Listings</span>
+                  <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                </Link>
+                <Link
+                  to={isAuthenticated ? '/sell' : '/login?redirect=/sell'}
+                  className="inline-flex items-center justify-center px-6 py-3 rounded-control bg-surface/90 border border-brand/45 text-ink text-sm font-semibold hover:bg-brand-tint/40 transition-colors"
+                >
+                  Sell Something
+                </Link>
+              </div>
+            </div>
+
+            {/* Center-Right Handwritten Callout floating in open rose sky left of the clocktower spire */}
+            <div className="hidden md:flex md:col-span-6 items-start justify-start self-start pt-1 pl-4 lg:pl-12">
+              <div className="inline-flex items-start gap-1.5 select-none">
+                <p className="font-script text-[26px] text-[#3B2628] -rotate-6 leading-tight">
+                  Good things
+                  <br />
+                  find their
+                  <br />
+                  next home ♡
+                </p>
+                <svg
+                  width="46"
+                  height="64"
+                  viewBox="0 0 46 64"
+                  fill="none"
+                  className="text-[#3B2628] -ml-1 mt-3 shrink-0"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M4 4C24 10 38 26 26 52M26 52L19 44M26 52L34 47"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* SEARCH + ALL CATEGORIES ROW + MAIN CONTENT ON WARM CANVAS */}
+      <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col gap-8">
+        <form
+          onSubmit={handleHeroSearch}
+          className="flex flex-col sm:flex-row items-stretch gap-3"
+        >
+          {/* Crisp White Search Input */}
+          <div className="relative flex-1 flex items-center bg-surface rounded-[12px] border border-border-subtle shadow-card h-12">
+            <Search className="w-4 h-4 text-ink-muted absolute left-4" aria-hidden="true" />
+            <input
+              type="search"
+              value={heroSearch}
+              onChange={(e) => setHeroSearch(e.target.value)}
+              placeholder="Search for items.."
+              aria-label="Search for items"
+              className="w-full h-full pl-11 pr-4 rounded-[12px] bg-transparent text-sm text-ink placeholder:text-ink-muted focus:outline-none focus:ring-2 focus:ring-brand/25"
+            />
+          </div>
+
+          {/* Warm Blush-Beige All Categories Select (matches mainpage.png) */}
+          <div className="relative sm:w-52 shrink-0">
+            <select
+              aria-label="Filter by category"
+              value={heroCategory}
+              onChange={(e) => {
+                const next = e.target.value;
+                setHeroCategory(next);
+                if (next) {
+                  navigateWithFilters(heroSearch, next);
+                }
+              }}
+              className="w-full h-12 pl-4 pr-10 appearance-none rounded-[12px] bg-surface-muted border border-[#E2D6D3] shadow-card text-sm font-semibold text-brand focus:outline-none focus:border-brand cursor-pointer"
+            >
+              <option value="">All Categories</option>
+              {categories.map((c) => (
+                <option key={c.id} value={c.slug}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+            <ChevronDown
+              className="w-4 h-4 text-brand pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2"
+              aria-hidden="true"
+            />
+          </div>
+        </form>
+
+        {/* RECENTLY ADDED (4-Column Grid) */}
+        <section className="flex flex-col gap-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Star className="w-5 h-5 text-brand fill-brand" aria-hidden="true" />
+              <h2 className="text-xl font-bold text-ink tracking-tight">Recently Added</h2>
+            </div>
             <Link
               to="/browse"
-              className="inline-flex items-center justify-center gap-2 px-6 min-h-[44px] rounded bg-dark-inverse-surface text-dark-inverse-on-surface text-sm font-medium hover:opacity-90 transition-opacity duration-state-change"
+              className="inline-flex items-center gap-1 text-sm font-semibold text-brand hover:underline"
             >
-              <span>Browse Marketplace</span>
+              <span>View all</span>
               <ArrowRight className="w-4 h-4" aria-hidden="true" />
             </Link>
-            <Link
-              to={isAuthenticated ? '/sell' : '/login?redirect=/sell'}
-              className="inline-flex items-center justify-center gap-2 px-6 min-h-[44px] rounded bg-dark-surface-container-high text-dark-on-surface border border-dark-outline-variant text-sm font-medium hover:bg-dark-surface-container-highest transition-colors duration-state-change"
-            >
-              <span>Sell Your Stuff</span>
-            </Link>
           </div>
 
-          {/* Interactive Tabbed Live Marketplace Board */}
-          <div id="hero-tabs-board" className="w-full mt-4 flex flex-col items-center gap-gutter-lg text-left">
+          {isError ? (
             <div
-              role="tablist"
-              aria-label="Campus marketplace views"
-              className="inline-flex flex-wrap items-center justify-center gap-1 p-1 rounded-full bg-dark-surface-container-low border border-dark-outline-variant"
+              role="alert"
+              className="p-5 rounded-card bg-status-sold-bg border border-status-sold-text/20 text-sm text-status-sold-text font-medium"
             >
-              {(
-                [
-                  { id: 'all', label: 'All Listings' },
-                  { id: 'hostel', label: 'Hostel & Furniture' },
-                  { id: 'gear', label: 'ED Kits & Lab Gear' },
-                  { id: 'books', label: 'Books & Electronics' },
-                  { id: 'chat', label: 'Campus Chatroom' },
-                ] as const
-              ).map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={activeTab === tab.id}
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`px-4 py-1.5 rounded-full text-sm font-medium transition-colors duration-state-change ${
-                    activeTab === tab.id
-                      ? 'bg-dark-inverse-surface text-dark-inverse-on-surface'
-                      : 'text-dark-on-surface-variant hover:text-dark-on-surface'
-                  }`}
-                >
-                  {tab.label}
-                </button>
+              Failed to load listings: {(error as Error)?.message || 'Server error'}
+            </div>
+          ) : isLoading ? (
+            <div className="grid grid-cols-1 min-[480px]:grid-cols-2 lg:grid-cols-4 gap-5">
+              {Array.from({ length: 4 }).map((_, idx) => (
+                <div
+                  key={idx}
+                  className="h-64 rounded-card bg-surface border border-border-subtle animate-pulse"
+                />
               ))}
             </div>
-
-            {/* Panel: All Listings Table */}
-            {activeTab === 'all' && (
-              <div className="w-full rounded-lg bg-dark-surface-container-lowest border border-dark-outline-variant overflow-hidden">
-                <div className="px-gutter-lg py-gutter-md border-b border-dark-outline-variant flex flex-wrap items-center justify-between gap-gutter-md">
-                  <div className="flex items-center gap-2">
-                    <Store className="w-4 h-4 text-dark-primary" aria-hidden="true" />
-                    <span className="font-title text-sm font-semibold text-dark-on-surface">
-                      Live campus listings — open to browse
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-4">
-                    <span className="font-mono text-xs text-dark-on-surface-variant tabular-nums">
-                      {totalCount} ACTIVE • @HERITAGEIT.EDU.IN
-                    </span>
-                    <Link
-                      to="/browse"
-                      className="font-mono text-xs text-dark-primary hover:underline"
-                    >
-                      View all →
-                    </Link>
-                  </div>
-                </div>
-
-                {isLoading ? (
-                  <div className="p-8 text-center font-mono text-xs text-dark-on-surface-variant">
-                    Loading live campus inventory...
-                  </div>
-                ) : (
-                  <div className="w-full overflow-x-auto">
-                    <table className="w-full text-left border-collapse">
-                      <thead>
-                        <tr className="border-b border-dark-outline-variant text-dark-on-surface-variant font-mono text-xs">
-                          <th scope="col" className="py-2.5 px-gutter-lg">ITEM & SELLER</th>
-                          <th scope="col" className="py-2.5 px-gutter-md">CATEGORY</th>
-                          <th scope="col" className="py-2.5 px-gutter-md">CONDITION</th>
-                          <th scope="col" className="py-2.5 px-gutter-md">POSTED</th>
-                          <th scope="col" className="py-2.5 px-gutter-md text-right">PRICE</th>
-                          <th scope="col" className="py-2.5 px-gutter-lg text-right">ACTION</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-dark-outline-variant">
-                        {allItems.slice(0, 6).map((item) => (
-                          <tr
-                            key={item.id}
-                            className="hover:bg-dark-surface-container-low transition-colors duration-state-change"
-                          >
-                            <td className="py-3 px-gutter-lg">
-                              <Link to={`/listings/${item.id}`} className="flex flex-col">
-                                <span className="font-title text-sm font-semibold text-dark-on-surface hover:text-dark-primary">
-                                  {item.title}
-                                </span>
-                                <span className="text-xs text-dark-on-surface-variant">
-                                  {item.seller_name} • {item.seller_academic_year}
-                                </span>
-                              </Link>
-                            </td>
-                            <td className="py-3 px-gutter-md">
-                              <Link
-                                to={`/category/${item.category_slug}`}
-                                className="inline-flex items-center px-2 py-0.5 rounded bg-dark-surface-container-high text-dark-primary font-mono text-xs"
-                              >
-                                {item.category_name}
-                              </Link>
-                            </td>
-                            <td className={`py-3 px-gutter-md font-mono text-xs ${conditionToneClass(item.condition)}`}>
-                              {conditionLabel(item.condition)}
-                            </td>
-                            <td className="py-3 px-gutter-md font-mono text-xs text-dark-on-surface-variant">
-                              {formatRelativeTime(item.created_at)}
-                            </td>
-                            <td className="py-3 px-gutter-md text-right font-mono text-sm font-semibold text-dark-on-surface tabular-nums">
-                              {formatInr(item.price_inr)}
-                            </td>
-                            <td className="py-3 px-gutter-lg text-right">
-                              <button
-                                type="button"
-                                onClick={() => handleBuyOrChat(item.id)}
-                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded bg-dark-surface-container-high border border-dark-outline-variant text-dark-on-surface hover:border-accent font-mono text-xs"
-                              >
-                                {isAuthenticated ? 'View / Chat' : 'View Item'}
-                              </button>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* Panels 2–4: Filtered Live Preview Cards */}
-            {(activeTab === 'hostel' || activeTab === 'gear' || activeTab === 'books') && (
-              <PreviewCardsPanel
-                title={
-                  activeTab === 'hostel'
-                    ? 'Hostel Essentials & Furniture'
-                    : activeTab === 'gear'
-                    ? 'ED Kits & Lab Essentials'
-                    : 'Books & Electronics'
-                }
-                items={
-                  activeTab === 'hostel'
-                    ? hostelItems
-                    : activeTab === 'gear'
-                    ? gearItems
-                    : booksTechItems
-                }
-                onSelect={handleBuyOrChat}
-              />
-            )}
-
-            {/* Panel 5: Campus Chatroom Preview */}
-            {activeTab === 'chat' && (
-              <div className="w-full rounded-lg bg-dark-surface-container-lowest border border-dark-outline-variant overflow-hidden">
-                <div className="grid grid-cols-1 md:grid-cols-3">
-                  <div className="border-b md:border-b-0 md:border-r border-dark-outline-variant p-gutter-md flex flex-col gap-2 bg-dark-surface-container-low">
-                    <span className="font-mono text-xs text-dark-on-surface-variant px-1">
-                      PRIVATE CHATROOMS
-                    </span>
-                    <div className="p-3 rounded bg-dark-surface-container border border-accent flex flex-col gap-1">
-                      <div className="flex items-center justify-between">
-                        <span className="text-sm font-semibold text-dark-on-surface">Rohan Kulkarni</span>
-                        <span className="font-mono text-xs text-success">Verified</span>
-                      </div>
-                      <span className="text-xs text-dark-on-surface-variant">
-                        Omega Mini Drafter • ₹650
-                      </span>
-                    </div>
-                    <div className="p-3 rounded bg-dark-surface-container-lowest border border-dark-outline-variant flex flex-col gap-1">
-                      <div className="flex items-center justify-between">
-                        <span className="text-sm font-semibold text-dark-on-surface">Ananya Mehta</span>
-                        <span className="font-mono text-xs text-dark-on-surface-variant">12m</span>
-                      </div>
-                      <span className="text-xs text-dark-on-surface-variant">
-                        Chemistry Lab Coat (M) • ₹250
-                      </span>
-                    </div>
-                  </div>
-                  <div className="md:col-span-2 p-gutter-md flex flex-col justify-between gap-4">
-                    <div className="flex flex-col gap-2.5">
-                      <div className="self-start max-w-md p-3 rounded-md bg-dark-surface-container border border-dark-outline-variant">
-                        <p className="text-sm text-dark-on-surface">
-                          Hey! Yes, the drafter and sheet tube are still available. Zero cracks.
-                        </p>
-                        <span className="font-mono text-[11px] text-dark-on-surface-variant mt-1 block">
-                          10:14 AM • 3rd Yr Mechanical
-                        </span>
-                      </div>
-                      <div className="self-end max-w-md p-3 rounded-md bg-dark-primary-container text-dark-on-primary-container">
-                        <p className="text-sm">
-                          Awesome! Can we meet near the Main Canteen after the 11 AM lecture?
-                        </p>
-                        <span className="font-mono text-[11px] opacity-80 mt-1 block">
-                          10:15 AM • You
-                        </span>
-                      </div>
-                    </div>
-                    <div className="pt-3 border-t border-dark-outline-variant flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-mono text-xs text-dark-on-surface-variant">
-                        Log in with @heritageit.edu.in to message sellers privately
-                      </span>
-                      <Link
-                        to={isAuthenticated ? '/inbox' : '/login?redirect=/inbox'}
-                        className="px-4 py-2 rounded bg-dark-primary-container text-dark-on-primary-container text-xs font-medium"
-                      >
-                        {isAuthenticated ? 'Open Inbox' : 'Log in to Chat'}
-                      </Link>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-      </section>
-
-      {/*/!* CAMPUS SPOTS STRIP *!/*/}
-      {/*<section className="py-8 border-y border-dark-outline-variant bg-dark-surface-container-lowest">*/}
-      {/*  <div className="max-w-6xl mx-auto px-gutter-lg flex flex-wrap items-center justify-center md:justify-between gap-6 text-dark-on-surface-variant font-headline text-sm font-semibold">*/}
-      {/*    <span>Heritage Central Library</span>*/}
-      {/*    <span>Main Canteen</span>*/}
-      {/*    <span>CB Block</span>*/}
-      {/*    <span>ICT Block</span>*/}
-      {/*    <span>Mech Workshop</span>*/}
-      {/*    <span>CME Block</span>*/}
-      {/*    <span>Campus Hostels</span>*/}
-      {/*  </div>*/}
-      {/*</section>*/}
-
-      {/* FEATURE SECTION 1: BROWSE & DISCOVER */}
-      <section id="categories-section" className="py-16 px-gutter-md sm:px-gutter-lg">
-        <div className="max-w-6xl mx-auto flex flex-col gap-gutter-xl">
-          <div className="flex flex-col gap-2 max-w-2xl">
-            <span className="font-mono text-xs text-dark-primary uppercase">BROWSE & FILTER</span>
-            <h2 className="font-headline text-3xl sm:text-[38px] sm:leading-[44px] font-semibold text-dark-on-surface">
-              Find what you need, right on campus.
-            </h2>
-            <p className="text-base text-dark-on-surface-variant">
-              Everyone can browse listings freely. Filter by category, condition, or price — no shipping fees and no scrolling past hundreds of group-chat messages.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-lg items-stretch">
-            {/* Bento 1: Categories */}
-            <article className="h-full flex flex-col justify-between gap-gutter-lg p-gutter-lg rounded-lg bg-dark-surface-container-low border border-dark-outline-variant">
-              <div className="p-gutter-md rounded-md bg-dark-surface-container-lowest border border-dark-outline-variant flex flex-wrap gap-2">
-                {categories.map((cat) => (
-                  <Link
-                    key={cat.id}
-                    to={`/category/${cat.slug}`}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded bg-dark-surface-container-high hover:border-accent border border-transparent text-dark-on-surface font-mono text-xs transition-colors duration-state-change"
-                  >
-                    {cat.name}
-                  </Link>
-                ))}
-              </div>
-              <header className="flex flex-col gap-1">
-                <h3 className="font-title text-lg font-semibold text-dark-on-surface">
-                  Eight campus-native categories
-                </h3>
-                <p className="text-sm text-dark-on-surface-variant">
-                  Dedicated shelves for hostel essentials, ED kits, lab coats, books, electronics, furniture, cycles, and more.
-                </p>
-              </header>
-            </article>
-
-            {/* Bento 2: Campus Pickup */}
-            <article className="h-full flex flex-col justify-between gap-gutter-lg p-gutter-lg rounded-lg bg-dark-surface-container-low border border-dark-outline-variant">
-              <div className="p-gutter-md rounded-md bg-dark-surface-container-lowest border border-dark-outline-variant flex flex-col gap-2">
-                <div className="flex items-center justify-between py-1.5 border-b border-dark-outline-variant text-sm">
-                  <span>Central Library Steps</span>
-                  <span className="font-mono text-xs text-success">BETWEEN LECTURES</span>
-                </div>
-                <div className="flex items-center justify-between py-1.5 border-b border-dark-outline-variant text-sm">
-                  <span>Main Canteen</span>
-                  <span className="font-mono text-xs text-dark-primary">LUNCH BREAK</span>
-                </div>
-                <div className="flex items-center justify-between py-1.5 text-sm">
-                  <span>Mechanical Workshop Block</span>
-                  <span className="font-mono text-xs text-dark-on-surface-variant">LAB HOURS</span>
-                </div>
-              </div>
-              <header className="flex flex-col gap-1">
-                <h3 className="font-title text-lg font-semibold text-dark-on-surface">
-                  Zero-delivery campus meetups
-                </h3>
-                <p className="text-sm text-dark-on-surface-variant">
-                  Inspect items in person at public campus landmarks and pay directly via cash or UPI at handoff.
-                </p>
-              </header>
-            </article>
-
-            {/* Bento 3: Price Transparency */}
-            <article className="h-full flex flex-col justify-between gap-gutter-lg p-gutter-lg rounded-lg bg-dark-surface-container-low border border-dark-outline-variant">
-              <div className="p-gutter-md rounded-md bg-dark-surface-container-lowest border border-dark-outline-variant flex items-center justify-between gap-4">
-                <div className="flex flex-col gap-0.5">
-                  <span className="font-mono text-xs text-dark-on-surface-variant">BOOKSTORE MRP</span>
-                  <span className="font-headline text-2xl text-dark-on-surface-variant line-through tabular-nums">
-                    ₹1,800
-                  </span>
-                </div>
-                <ArrowRight className="w-5 h-5 text-dark-primary" aria-hidden="true" />
-                <div className="flex flex-col gap-0.5">
-                  <span className="font-mono text-xs text-success">SENIOR PRICE (SAVE 64%)</span>
-                  <span className="font-headline text-2xl font-bold text-dark-on-surface tabular-nums">
-                    ₹650
-                  </span>
-                </div>
-              </div>
-              <header className="flex flex-col gap-1">
-                <h3 className="font-title text-lg font-semibold text-dark-on-surface">
-                  Half the price of the campus store
-                </h3>
-                <p className="text-sm text-dark-on-surface-variant">
-                  First-year gear like ED kits and lab coats are barely used for one semester. Buy them from seniors at student-friendly prices.
-                </p>
-              </header>
-            </article>
-
-            {/* Bento 4: @heritageit.edu.in Verification */}
-            <article className="h-full flex flex-col justify-between gap-gutter-lg p-gutter-lg rounded-lg bg-dark-surface-container-low border border-dark-outline-variant">
-              <div className="p-gutter-md rounded-md bg-dark-surface-container-lowest border border-dark-outline-variant flex items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <School className="w-5 h-5 text-success shrink-0" aria-hidden="true" />
-                  <div>
-                    <p className="font-mono text-xs text-dark-on-surface">
-                      @heritageit.edu.in OTP Auth
-                    </p>
-                    <p className="text-xs text-dark-on-surface-variant">
-                      2nd Year • Mechanical Engineering
-                    </p>
-                  </div>
-                </div>
-                <span className="px-2.5 py-0.5 rounded-full bg-dark-surface-container-high text-success font-mono text-xs">
-                  VERIFIED
-                </span>
-              </div>
-              <header className="flex flex-col gap-1">
-                <h3 className="font-title text-lg font-semibold text-dark-on-surface">
-                  Heritage-only buying & selling
-                </h3>
-                <p className="text-sm text-dark-on-surface-variant">
-                  Anyone can browse listings, while only verified <span className="font-mono text-dark-on-surface">@heritageit.edu.in</span> students can message sellers or post items—with emails never exposed publicly.
-                </p>
-              </header>
-            </article>
-          </div>
-        </div>
-      </section>
-
-      {/* FEATURE SECTION 2: SELLER FLOW */}
-      <section className="py-16 px-gutter-md sm:px-gutter-lg border-t border-dark-outline-variant">
-        <div className="max-w-6xl mx-auto flex flex-col gap-gutter-xl">
-          <div className="flex flex-col gap-2 max-w-2xl">
-            <span className="font-mono text-xs text-dark-primary uppercase">SELL IN UNDER 2 MINUTES</span>
-            <h2 className="font-headline text-3xl sm:text-[38px] sm:leading-[44px] font-semibold text-dark-on-surface">
-              List your old gear before semester ends.
-            </h2>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-lg">
-            <article className="p-gutter-lg rounded-lg bg-dark-surface-container-low border border-dark-outline-variant flex flex-col justify-between gap-6">
-              <div className="p-gutter-md rounded-md bg-dark-surface-container-lowest border border-dark-outline-variant flex flex-col gap-3">
-                <div className="flex items-center justify-between font-mono text-xs">
-                  <span className="text-dark-on-surface-variant">NEW LISTING</span>
-                  <span className="text-dark-primary">ZERO FEE</span>
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <div className="p-2.5 rounded bg-dark-surface-container border border-dark-outline-variant">
-                    <span className="font-mono text-[11px] text-dark-on-surface-variant block">CATEGORY</span>
-                    <span className="text-sm text-dark-on-surface">Lab Essentials</span>
-                  </div>
-                  <div className="p-2.5 rounded bg-dark-surface-container border border-dark-outline-variant">
-                    <span className="font-mono text-[11px] text-dark-on-surface-variant block">ASKING PRICE</span>
-                    <span className="text-sm text-dark-on-surface tabular-nums">₹250</span>
-                  </div>
-                </div>
-              </div>
-              <header className="flex flex-col gap-1">
-                <h3 className="font-title text-lg font-semibold text-dark-on-surface">
-                  Fast photo-first composer
-                </h3>
-                <p className="text-sm text-dark-on-surface-variant">
-                  Upload up to 6 photos (compressed automatically in-browser), set a fixed price, and mark Sold with one tap.
-                </p>
-              </header>
-            </article>
-
-            <article className="p-gutter-lg rounded-lg bg-dark-surface-container-low border border-dark-outline-variant flex flex-col justify-between gap-6">
-              <div className="p-gutter-md rounded-md bg-dark-surface-container-lowest border border-dark-outline-variant flex items-center justify-between gap-3">
-                <div>
-                  <p className="text-sm font-semibold text-dark-on-surface">1st Year Starter Pack</p>
-                  <p className="text-xs text-dark-on-surface-variant">
-                    Mini Drafter + Workshop Apron + Lab Coat
-                  </p>
-                </div>
-                <span className="px-2.5 py-1 rounded bg-dark-primary-container text-dark-on-primary-container font-mono text-xs tabular-nums shrink-0">
-                  ₹800 BUNDLE
-                </span>
-              </div>
-              <header className="flex flex-col gap-1">
-                <h3 className="font-title text-lg font-semibold text-dark-on-surface">
-                  Private item-linked chatrooms
-                </h3>
-                <p className="text-sm text-dark-on-surface-variant">
-                  Coordinate meetups without posting your phone number in giant WhatsApp groups.
-                </p>
-              </header>
-            </article>
-          </div>
-        </div>
-      </section>
-
-      {/* STUDENT STORIES */}
-      <section className="py-16 px-gutter-md sm:px-gutter-lg border-t border-dark-outline-variant">
-        <div className="max-w-6xl mx-auto flex flex-col gap-gutter-xl">
-          <div className="flex flex-col gap-2 max-w-2xl">
-            <h2 className="font-headline text-3xl sm:text-[38px] sm:leading-[44px] font-semibold text-dark-on-surface">
-              Built for the semester rush across every department.
-            </h2>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-gutter-lg items-stretch">
-            <article className="h-full p-gutter-lg rounded-lg bg-dark-primary-container text-dark-on-primary-container flex flex-col justify-between gap-gutter-lg">
-              <p className="font-headline text-xl font-semibold">
-                “Got my entire ED kit and workshop apron for ₹800 in my first week—saved over ₹1,400 from the bookstore.”
+          ) : recentItems.length === 0 ? (
+            <div className="p-10 rounded-panel bg-surface border border-border-subtle text-center flex flex-col items-center gap-3 shadow-card">
+              <p className="text-base font-bold text-ink">No listings posted yet</p>
+              <p className="text-sm text-ink-secondary">
+                Be the first Heritage student to list books, lab gear, or hostel essentials.
               </p>
-              <div>
-                <p className="text-sm font-semibold">Aditya Deshmukh</p>
-                <p className="font-mono text-xs opacity-90">1ST YR MECHANICAL</p>
-              </div>
-            </article>
-
-            <article className="h-full p-gutter-lg rounded-lg bg-dark-surface-container-low border border-dark-outline-variant flex flex-col justify-between gap-gutter-lg">
-              <p className="text-base text-dark-on-surface">
-                “Before graduating, I listed my electric kettle, study lamp, and two lab coats. Three juniors messaged within an hour.”
-              </p>
-              <div>
-                <p className="text-sm font-semibold">Neha Krishnan</p>
-                <p className="font-mono text-xs text-dark-on-surface-variant">FINAL YR CHEMICAL</p>
-              </div>
-            </article>
-
-            <article className="h-full p-gutter-lg rounded-lg bg-dark-surface-container-low border border-dark-outline-variant flex flex-col justify-between gap-gutter-lg">
-              <p className="text-base text-dark-on-surface">
-                “Way cleaner than digging through 400 WhatsApp group messages. Filter by category, check condition, and chat.”
-              </p>
-              <div>
-                <p className="text-sm font-semibold">Kabir Malhotra</p>
-                <p className="font-mono text-xs text-dark-on-surface-variant">3RD YR ECE</p>
-              </div>
-            </article>
-          </div>
-        </div>
-      </section>
-
-      {/* TRUST & SAFETY */}
-      <section className="py-16 px-gutter-md sm:px-gutter-lg border-t border-dark-outline-variant">
-        <div className="max-w-6xl mx-auto flex flex-col gap-gutter-xl">
-          <div className="flex flex-col gap-2 max-w-2xl">
-            <h2 className="font-headline text-3xl sm:text-[38px] sm:leading-[44px] font-semibold text-dark-on-surface">
-              Verified where it counts.
-            </h2>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-lg">
-            <div className="p-gutter-lg rounded-lg bg-dark-surface-container-low border border-dark-outline-variant flex flex-col gap-3">
-              <Verified className="w-6 h-6 text-dark-primary" aria-hidden="true" />
-              <h3 className="font-title text-sm font-semibold">Heritage ID Verified</h3>
-              <p className="text-xs text-dark-on-surface-variant">
-                Only students with an active @heritageit.edu.in email can list or message sellers.
-              </p>
-            </div>
-            <div className="p-gutter-lg rounded-lg bg-dark-surface-container-low border border-dark-outline-variant flex flex-col gap-3">
-              <Wallet className="w-6 h-6 text-success" aria-hidden="true" />
-              <h3 className="font-title text-sm font-semibold">Zero Commission</h3>
-              <p className="text-xs text-dark-on-surface-variant">
-                Keep 100% of your sale price. Settle directly via cash or UPI at meetup.
-              </p>
-            </div>
-            <div className="p-gutter-lg rounded-lg bg-dark-surface-container-low border border-dark-outline-variant flex flex-col gap-3">
-              <Lock className="w-6 h-6 text-dark-primary" aria-hidden="true" />
-              <h3 className="font-title text-sm font-semibold">Private Chatroom</h3>
-              <p className="text-xs text-dark-on-surface-variant">
-                Coordinate inside UniTrade without exposing your email or phone number.
-              </p>
-            </div>
-            <div className="p-gutter-lg rounded-lg bg-dark-surface-container-low border border-dark-outline-variant flex flex-col gap-3">
-              <MapPin className="w-6 h-6 text-dark-tertiary" aria-hidden="true" />
-              <h3 className="font-title text-sm font-semibold">On-Campus Pickup</h3>
-              <p className="text-xs text-dark-on-surface-variant">
-                Meet safely at public spots like the Main Canteen or Central Library Steps.
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* BOTTOM CTA & DOTTED WORDMARK */}
-      <section className="py-16 px-gutter-md sm:px-gutter-lg border-t border-dark-outline-variant">
-        <div className="max-w-6xl mx-auto flex flex-col items-center text-center gap-gutter-lg">
-          <h2 className="font-headline text-3xl sm:text-4xl font-semibold text-dark-on-surface max-w-2xl">
-            Semester starting or ending? Trade smarter on campus.
-          </h2>
-          <div className="flex flex-wrap items-center justify-center gap-3">
-            <Link
-              to={isAuthenticated ? '/sell' : '/login'}
-              className="px-6 min-h-[44px] inline-flex items-center rounded bg-dark-inverse-surface text-dark-inverse-on-surface text-sm font-medium hover:opacity-90"
-            >
-              {isAuthenticated ? 'List an Item' : 'Log in with @heritageit.edu.in'}
-            </Link>
-            <Link
-              to="/browse"
-              className="px-6 min-h-[44px] inline-flex items-center rounded bg-dark-surface-container-high border border-dark-outline-variant text-sm font-medium text-dark-on-surface hover:bg-dark-surface-container-highest"
-            >
-              Browse All Listings
-            </Link>
-          </div>
-
-          <div className="w-full mt-8 py-12 rounded-lg dotted-wordmark border border-dark-outline-variant flex items-center justify-center">
-            <span className="font-display text-4xl sm:text-5xl font-bold text-dark-on-surface tracking-tight">
-              [U] UniTrade
-            </span>
-          </div>
-        </div>
-      </section>
-
-      {/* FOOTER */}
-      <footer className="border-t border-dark-outline-variant py-12 px-gutter-md sm:px-gutter-lg bg-dark-surface-container-lowest">
-        <div className="max-w-6xl mx-auto grid grid-cols-2 md:grid-cols-4 gap-8">
-          <div className="col-span-2 md:col-span-1 flex flex-col gap-2">
-            <span className="font-headline text-lg font-semibold">[U] UniTrade</span>
-            <p className="text-xs text-dark-on-surface-variant">
-              Heritage Institute of Technology peer-to-peer student marketplace.
-            </p>
-            <span className="font-mono text-xs text-success flex items-center gap-1.5 mt-1">
-              <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
-              Campus Network Online
-            </span>
-          </div>
-
-          <div className="flex flex-col gap-2 text-xs text-dark-on-surface-variant">
-            <span className="font-mono text-dark-on-surface uppercase">Categories</span>
-            {categories.slice(0, 4).map((c) => (
-              <Link key={c.id} to={`/category/${c.slug}`} className="hover:text-dark-on-surface">
-                {c.name}
-              </Link>
-            ))}
-          </div>
-
-          <div className="flex flex-col gap-2 text-xs text-dark-on-surface-variant">
-            <span className="font-mono text-dark-on-surface uppercase">Marketplace</span>
-            <Link to="/browse" className="hover:text-dark-on-surface">Browse All</Link>
-            <Link to={isAuthenticated ? '/sell' : '/login?redirect=/sell'} className="hover:text-dark-on-surface">
-              Sell an Item
-            </Link>
-            <Link to={isAuthenticated ? '/inbox' : '/login?redirect=/inbox'} className="hover:text-dark-on-surface">
-              Campus Chatroom
-            </Link>
-          </div>
-
-          <div className="flex flex-col gap-2 text-xs text-dark-on-surface-variant">
-            <span className="font-mono text-dark-on-surface uppercase">Campus Access</span>
-            <span>@heritageit.edu.in Verified</span>
-            <span>Zero Listing Fees</span>
-            <span>In-Person Campus Meetup</span>
-          </div>
-        </div>
-      </footer>
-    </div>
-  );
-}
-
-function PreviewCardsPanel({
-  title,
-  items,
-  onSelect,
-}: {
-  title: string;
-  items: Listing[];
-  onSelect: (id: string) => void;
-}) {
-  return (
-    <div className="w-full rounded-lg bg-dark-surface-container-lowest border border-dark-outline-variant p-gutter-lg">
-      <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-        <h3 className="font-title text-base font-semibold text-dark-on-surface">{title}</h3>
-        <Link to="/browse" className="font-mono text-xs text-dark-primary hover:underline">
-          Browse all →
-        </Link>
-      </div>
-      {items.length === 0 ? (
-        <p className="text-sm text-dark-on-surface-variant">No listings in this group yet.</p>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-gutter-md">
-          {items.map((item) => (
-            <div
-              key={item.id}
-              className="p-gutter-md rounded-md bg-dark-surface-container-low border border-dark-outline-variant flex flex-col justify-between gap-3"
-            >
-              <div>
-                <span className="font-mono text-xs text-dark-primary tabular-nums">
-                  {item.category_name.toUpperCase()} • {formatInr(item.price_inr)}
-                </span>
-                <h4 className="font-title text-sm font-semibold text-dark-on-surface mt-1">
-                  {item.title}
-                </h4>
-                <p className="text-xs text-dark-on-surface-variant mt-1 line-clamp-2">
-                  {item.description}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => onSelect(item.id)}
-                className="w-full py-2 rounded bg-dark-surface-container-high border border-dark-outline-variant text-dark-on-surface font-mono text-xs hover:border-accent flex items-center justify-center gap-1.5"
+              <Link
+                to={isAuthenticated ? '/sell' : '/login?redirect=/sell'}
+                className="px-5 py-2.5 rounded-control bg-brand text-white text-sm font-semibold hover:bg-brand-hover"
               >
-                <MessageSquare className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>View & Buy</span>
-              </button>
+                Sell Something
+              </Link>
             </div>
-          ))}
-        </div>
-      )}
+          ) : (
+            <div className="grid grid-cols-1 min-[480px]:grid-cols-2 lg:grid-cols-4 gap-5">
+              {recentItems.map((item) => (
+                <ListingCard
+                  key={item.id}
+                  listing={item}
+                  isSaved={savedSet.has(item.id)}
+                  onToggleSave={handleToggleSave}
+                />
+              ))}
+            </div>
+          )}
+        </section>
+
+        {/* CATEGORIES STRIP */}
+        <section className="flex flex-col gap-3">
+          <h2 className="text-lg font-bold text-ink">Categories</h2>
+          <div className="p-4 sm:p-5 rounded-panel bg-surface border border-border-subtle shadow-card grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3">
+            {categories.map((cat) => {
+              const IconComp = CATEGORY_ICONS[cat.slug] || LayoutGrid;
+              const shortLabel = SHORT_CATEGORY_LABELS[cat.slug] || cat.name;
+              return (
+                <Link
+                  key={cat.id}
+                  to={`/category/${cat.slug}`}
+                  className="group flex flex-col items-center justify-center gap-2.5 p-3.5 rounded-card border border-border-subtle bg-surface hover:bg-brand-tint/40 hover:border-brand/30 transition-all text-center"
+                >
+                  <IconComp
+                    className="w-6 h-6 text-brand group-hover:scale-110 transition-transform"
+                    aria-hidden="true"
+                  />
+                  <span className="text-xs font-semibold text-ink-body group-hover:text-brand leading-tight">
+                    {shortLabel}
+                  </span>
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* ABOUT / FOOTER CALLOUT */}
+        <footer
+          id="about-section"
+          className="mt-2 pt-6 pb-2 border-t border-border-subtle flex flex-col sm:flex-row items-center justify-between gap-4"
+        >
+          <div className="flex flex-col sm:flex-row items-center gap-3 text-center sm:text-left">
+            <span className="text-sm font-bold text-brand">UniTrade</span>
+            <span className="text-xs text-ink-secondary">
+              Verified <span className="font-semibold text-ink">@heritageit.edu.in</span> campus exchange • Zero fees • In-person campus meetups
+            </span>
+          </div>
+          <p className="font-script text-xl text-brand -rotate-2 select-none">
+            A greener campus, one exchange at a time ♡
+          </p>
+        </footer>
+      </div>
     </div>
   );
 }

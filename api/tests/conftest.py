@@ -48,8 +48,11 @@ class FakePostgresDB:
     async def fetch_val(self, query: str, params: tuple | list | None = None) -> Any:
         p = list(params or [])
         q = " ".join(query.split()).lower()
-        if "check_and_increment_rate_limit" in q:
-            key, max_req, window = p[0], int(p[1]), int(p[2])
+        if "check_and_increment_rate_limit" in q or "insert into public.rate_limits" in q:
+            if "insert into public.rate_limits" in q:
+                key, window, max_req = p[0], int(p[1]), int(p[3])
+            else:
+                key, max_req, window = p[0], int(p[1]), int(p[2])
             now = datetime.now(timezone.utc)
             count, start = self.rate_limits.get(key, (0, now))
             if start + timedelta(seconds=window) <= now:
@@ -104,7 +107,7 @@ class FakePostgresDB:
             u = next((x for x in self.users if x["email"] == p[0]), None)
             return dict(u) if u else None
 
-        if "insert into public.users (email)" in q:
+        elif "insert into public.users (email)" in q or "insert into public.users" in q:
             u = {
                 "id": str(uuid.uuid4()),
                 "email": p[0],
@@ -122,6 +125,13 @@ class FakePostgresDB:
             }
             self.users.append(u)
             return dict(u)
+
+        if "update public.users set is_admin = true where id = %s" in q:
+            uid = str(p[0])
+            u = next((x for x in self.users if x["id"] == uid), None)
+            if u:
+                u["is_admin"] = True
+            return dict(u) if u else None
 
         if "from public.refresh_tokens rt join public.users u" in q:
             rt = next((x for x in self.refresh_tokens if x["token_hash"] == p[0]), None)
@@ -338,7 +348,7 @@ class FakePostgresDB:
         if "from public.categories" in q:
             return [dict(c) for c in self.categories]
 
-        if "from public.search_listings" in q:
+        if "from public.search_listings" in q or "from public.listings l join public.categories c" in q:
             rows = [
                 l
                 for l in self.listings
@@ -470,13 +480,17 @@ def fake_db() -> FakePostgresDB:
 
 
 @pytest.fixture()
-def client(fake_db: FakePostgresDB) -> TestClient:
+def client(fake_db: FakePostgresDB, tmp_path) -> TestClient:
     test_settings = Settings(
+        _env_file=None,
         database_url="postgresql://fake/fake",
         jwt_secret=TEST_JWT_SECRET,
         allowed_email_domains="heritageit.edu.in",
         allow_dev_otp_log=True,
+        allow_dev_login=False,
         cron_secret="cron-secret-123",
+        storage_backend="local",
+        upload_dir=str(tmp_path / "uploads"),
     )
     app.dependency_overrides[get_settings] = lambda: test_settings
     app.dependency_overrides[get_db] = lambda: fake_db

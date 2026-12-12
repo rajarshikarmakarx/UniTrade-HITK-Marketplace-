@@ -1,14 +1,14 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
 import uuid
-from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile, status
 
 from api.core.auth import AuthenticatedUser, get_current_active_user
 from api.core.config import Settings, get_settings
 from api.core.db import Database, get_db
 from api.core.rate_limit import enforce_rate_limit
+from api.core.storage import StorageBackend, get_storage
 from api.schemas.models import (
     ListingCreateRequest,
     ListingStatusRequest,
@@ -23,22 +23,21 @@ MAX_IMAGE_BYTES = 5 * 1024 * 1024
 ALLOWED_IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp"}
 
 
-def _validate_image_paths(user_id: str, images: list) -> None:
-    prefix_media = f"/api/media/{user_id}/"
-    prefix_rel = f"{user_id}/"
+def _is_valid_user_path(path: str, user_id: str, settings: Settings) -> bool:
+    allowed_prefixes = [f"/api/media/{user_id}/", f"{user_id}/"]
+    if settings.r2_public_base_url:
+        allowed_prefixes.append(f"{settings.r2_public_base_url.rstrip('/')}/{user_id}/")
+    return any(path.startswith(prefix) for prefix in allowed_prefixes)
+
+
+def _validate_image_paths(user_id: str, images: list, settings: Settings) -> None:
     for img in images:
-        if not (
-            img.storage_path.startswith(prefix_media)
-            or img.storage_path.startswith(prefix_rel)
-        ):
+        if not _is_valid_user_path(img.storage_path, user_id, settings):
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Invalid image storage path.",
             )
-        if img.thumb_path and not (
-            img.thumb_path.startswith(prefix_media)
-            or img.thumb_path.startswith(prefix_rel)
-        ):
+        if img.thumb_path and not _is_valid_user_path(img.thumb_path, user_id, settings):
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Invalid thumbnail storage path.",
@@ -65,11 +64,76 @@ async def search_listings_endpoint(
     page_size: int = Query(default=24, ge=1, le=48),
     db: Database = Depends(get_db),
 ) -> dict:
+    clauses = [
+        "l.status = 'available'",
+        "l.moderation_status = 'visible'",
+        "l.deleted_at IS NULL",
+        "l.expires_at > now()",
+        "u.status = 'active'",
+    ]
+    params: list[object] = []
+
+    if category_slug and category_slug.strip():
+        clauses.append("c.slug = %s")
+        params.append(category_slug.strip())
+    if condition and condition.strip():
+        clauses.append("l.condition = %s")
+        params.append(condition.strip())
+    if min_price is not None:
+        clauses.append("l.price_inr >= %s")
+        params.append(min_price)
+    if max_price is not None:
+        clauses.append("l.price_inr <= %s")
+        params.append(max_price)
+
+    cleaned_q = (q or "").strip()
+    if cleaned_q:
+        clauses.append(
+            "(l.search_vector @@ websearch_to_tsquery('english', %s) OR l.title ILIKE %s OR l.description ILIKE %s)"
+        )
+        like_pat = f"%{cleaned_q}%"
+        params.extend([cleaned_q, like_pat, like_pat])
+
+    order_clause = "l.created_at DESC"
+    if sort == "price_asc":
+        order_clause = "l.price_inr ASC, l.created_at DESC"
+    elif sort == "price_desc":
+        order_clause = "l.price_inr DESC, l.created_at DESC"
+
+    offset = (page - 1) * page_size
+    where_sql = " AND ".join(clauses)
+    params.extend([page_size, offset])
+
     rows = await db.fetch_all(
-        """
-        SELECT * FROM public.search_listings(%s, %s, %s, %s, %s, %s, %s, %s)
+        f"""
+        SELECT
+          l.id, l.seller_id, l.category_id,
+          c.name AS category_name, c.slug AS category_slug,
+          l.title, l.description, l.price_inr, l.condition, l.status,
+          l.created_at, l.updated_at,
+          coalesce(u.full_name, 'Student') AS seller_name,
+          coalesce(u.department, '') AS seller_department,
+          coalesce(u.academic_year, '1st Year') AS seller_academic_year,
+          u.avatar_url AS seller_avatar_url,
+          (
+            SELECT li.storage_path FROM public.listing_images li
+            WHERE li.listing_id = l.id
+            ORDER BY li.position ASC LIMIT 1
+          ) AS cover_storage_path,
+          (
+            SELECT coalesce(li.thumb_path, li.storage_path) FROM public.listing_images li
+            WHERE li.listing_id = l.id
+            ORDER BY li.position ASC LIMIT 1
+          ) AS cover_thumb_path,
+          COUNT(*) OVER() AS total_count
+        FROM public.listings l
+        JOIN public.categories c ON c.id = l.category_id
+        JOIN public.users u ON u.id = l.seller_id
+        WHERE {where_sql}
+        ORDER BY {order_clause}
+        LIMIT %s OFFSET %s
         """,
-        (q, category_slug, condition, min_price, max_price, sort, page, page_size),
+        params,
     )
     total = int(rows[0]["total_count"]) if rows else 0
     for r in rows:
@@ -205,7 +269,7 @@ async def upload_listing_image(
     full: UploadFile = File(...),
     thumb: UploadFile | None = File(default=None),
     user: AuthenticatedUser = Depends(get_current_active_user),
-    settings: Settings = Depends(get_settings),
+    storage: StorageBackend = Depends(get_storage),
 ) -> dict:
     if full.content_type not in ALLOWED_IMAGE_TYPES:
         raise HTTPException(status_code=400, detail="Only JPEG, PNG, or WebP images allowed.")
@@ -214,26 +278,38 @@ async def upload_listing_image(
     if len(full_bytes) > MAX_IMAGE_BYTES:
         raise HTTPException(status_code=400, detail="Image exceeds 5 MB limit.")
 
-    ext = ".webp" if full.content_type == "image/webp" else ".jpg"
-    user_dir = Path(settings.upload_dir) / user.id
-    user_dir.mkdir(parents=True, exist_ok=True)
-
+    ext = ".webp" if full.content_type == "image/webp" else ".png" if full.content_type == "image/png" else ".jpg"
     file_stem = uuid.uuid4().hex
-    full_name = f"{file_stem}_full{ext}"
-    (user_dir / full_name).write_bytes(full_bytes)
+    full_key = f"{user.id}/{file_stem}_full{ext}"
+    storage_url = await storage.put_object(full_key, full_bytes, full.content_type)
 
-    thumb_path = None
-    if thumb is not None:
+    thumb_url = None
+    if thumb is not None and thumb.content_type in ALLOWED_IMAGE_TYPES:
         thumb_bytes = await thumb.read()
         if len(thumb_bytes) <= MAX_IMAGE_BYTES:
-            thumb_name = f"{file_stem}_thumb{ext}"
-            (user_dir / thumb_name).write_bytes(thumb_bytes)
-            thumb_path = f"/api/media/{user.id}/{thumb_name}"
+            thumb_key = f"{user.id}/{file_stem}_thumb{ext}"
+            thumb_url = await storage.put_object(thumb_key, thumb_bytes, thumb.content_type)
 
     return {
-        "storage_path": f"/api/media/{user.id}/{full_name}",
-        "thumb_path": thumb_path,
+        "storage_path": storage_url,
+        "thumb_path": thumb_url,
     }
+
+
+@router.get("/media/{user_id}/{filename}")
+async def serve_media(
+    user_id: str,
+    filename: str,
+    storage: StorageBackend = Depends(get_storage),
+) -> Response:
+    if "/" in user_id or ".." in user_id or "/" in filename or ".." in filename:
+        raise HTTPException(status_code=400, detail="Invalid media path.")
+    data, mime = await storage.get_object(f"{user_id}/{filename}")
+    return Response(
+        content=data,
+        media_type=mime,
+        headers={"Cache-Control": "public, max-age=31536000, immutable"},
+    )
 
 
 @router.post("/listings", status_code=status.HTTP_201_CREATED)
@@ -241,8 +317,9 @@ async def create_listing(
     payload: ListingCreateRequest,
     user: AuthenticatedUser = Depends(get_current_active_user),
     db: Database = Depends(get_db),
+    settings: Settings = Depends(get_settings),
 ) -> dict:
-    _validate_image_paths(user.id, payload.images)
+    _validate_image_paths(user.id, payload.images, settings)
 
     active_count = await db.fetch_val(
         """
@@ -293,6 +370,7 @@ async def create_listing(
         ),
     )
     assert listing is not None
+    listing.pop("search_vector", None)
 
     images = []
     for idx, img in enumerate(payload.images):
@@ -337,6 +415,7 @@ async def update_listing(
     payload: ListingUpdateRequest,
     user: AuthenticatedUser = Depends(get_current_active_user),
     db: Database = Depends(get_db),
+    settings: Settings = Depends(get_settings),
 ) -> dict:
     listing = await _get_owned_listing(listing_id, user.id, db)
     updates = payload.model_dump(exclude_none=True, exclude={"images"})
@@ -347,10 +426,12 @@ async def update_listing(
             f"UPDATE public.listings SET {set_clauses} WHERE id = %s RETURNING *",
             values,
         )
+    if listing:
+        listing.pop("search_vector", None)
 
     images = None
     if payload.images is not None:
-        _validate_image_paths(user.id, payload.images)
+        _validate_image_paths(user.id, payload.images, settings)
         await db.execute(
             "DELETE FROM public.listing_images WHERE listing_id = %s", (listing_id,)
         )
@@ -403,4 +484,6 @@ async def update_listing_status(
             "UPDATE public.listings SET status = %s WHERE id = %s RETURNING *",
             (payload.status, listing_id),
         )
+    if listing:
+        listing.pop("search_vector", None)
     return {"listing": listing}

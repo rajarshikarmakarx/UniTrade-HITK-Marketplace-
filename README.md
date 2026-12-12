@@ -6,7 +6,7 @@ A private, college-exclusive peer-to-peer marketplace for Heritage Institute of 
 
 - **`frontend/`**: React + Vite + TypeScript + Tailwind CSS + TanStack Query + React Router.
   - Public browsing on `/`, `/browse`, `/search`, `/category/:slug`, and `/listings/:id`; buying, messaging, saving, reporting, and selling require `@heritageit.edu.in` OTP login.
-- **`api/`**: FastAPI backend handling Brevo OTP generation/verification, JWT access & refresh tokens, PostgreSQL search & CRUD, local/volume image uploads (`/api/media`), WebSocket real-time chat (`/api/ws/inbox`), moderation, and housekeeping.
+- **`api/`**: FastAPI backend handling Brevo OTP generation/verification, JWT access & refresh tokens, PostgreSQL search & CRUD, image uploads (`STORAGE_BACKEND=local` via `/api/media` for local testing, `STORAGE_BACKEND=r2` for Cloudflare R2 in production), WebSocket real-time chat (`/api/ws/inbox`), moderation, and housekeeping.
 - **`db/`**: Pure PostgreSQL migrations (`0001_initial_schema.sql`, `0002_functions_and_triggers.sql`) with full-text + `pg_trgm` search, triggers, and atomic rate limiting.
 
 ## Local Development (`psql` + FastAPI + Vite)
@@ -20,7 +20,9 @@ psql "postgresql://unitrade:unitrade_dev_pass@localhost:5432/unitrade" -f db/mig
 psql "postgresql://unitrade:unitrade_dev_pass@localhost:5432/unitrade" -f db/migrations/0002_functions_and_triggers.sql
 ```
 
-Copy `.env.example` to `.env` and configure `DATABASE_URL`, `JWT_SECRET`, `BREVO_API_KEY` (leave `BREVO_API_KEY` empty with `ALLOW_DEV_OTP_LOG=true` in local dev to read OTPs from server logs), and `ALLOWED_EMAIL_DOMAINS=heritageit.edu.in`.
+Copy `.env.example` to `.env` and configure `DATABASE_URL`, `JWT_SECRET`, `BREVO_API_KEY` (leave `BREVO_API_KEY` empty with `ALLOW_DEV_OTP_LOG=true` in local dev to read OTPs from server logs), `STORAGE_BACKEND=local` (for local disk uploads under `UPLOAD_DIR`), and `ALLOWED_EMAIL_DOMAINS=heritageit.edu.in`.
+
+In production, set `STORAGE_BACKEND=r2` along with `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME`, and `R2_PUBLIC_BASE_URL` to store and serve listing images via Cloudflare R2.
 
 ### 2. Backend (FastAPI)
 ```bash

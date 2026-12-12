@@ -7,7 +7,7 @@ import {
   getMyProfile,
   signOut,
 } from '../lib/marketplaceApi';
-import type { Profile } from '../types/domain';
+import type { Message, Profile } from '../types/domain';
 
 interface AuthContextValue {
   loading: boolean;
@@ -16,6 +16,7 @@ interface AuthContextValue {
   profile: Profile | null;
   suspendedError: string | null;
   unreadCount: number;
+  wsConnected: boolean;
   refreshAuth: () => Promise<void>;
   logout: () => Promise<void>;
 }
@@ -29,6 +30,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [onboarded, setOnboarded] = useState(false);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [suspendedError, setSuspendedError] = useState<string | null>(null);
+  const [wsConnected, setWsConnected] = useState(false);
 
   const refreshAuth = useCallback(async () => {
     setLoading(true);
@@ -74,39 +76,96 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     queryKey: ['conversations', profile?.id],
     queryFn: () => getConversations(profile!.id),
     enabled: Boolean(profile?.id && onboarded),
-    refetchInterval: isDemoMode ? 5000 : 30000,
+    refetchInterval: isDemoMode ? 4000 : wsConnected ? 30000 : 4000,
   });
 
-  // WebSocket listener for live inbox unread updates & message broadcasts
+  // WebSocket listener with automatic reconnect + heartbeat for live messages
   useEffect(() => {
-    if (isDemoMode || !profile?.id) return;
-    const wsUrl = createInboxWebSocketUrl();
-    if (!wsUrl) return;
+    if (isDemoMode || !profile?.id) {
+      setWsConnected(false);
+      return;
+    }
+
+    let closedByCleanup = false;
     let ws: WebSocket | null = null;
-    try {
+    let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+    let pingTimer: ReturnType<typeof setInterval> | null = null;
+    let attempt = 0;
+
+    const connect = () => {
+      if (closedByCleanup) return;
+      const wsUrl = createInboxWebSocketUrl();
+      if (!wsUrl) return;
+
       ws = new WebSocket(wsUrl);
+
+      ws.onopen = () => {
+        attempt = 0;
+        setWsConnected(true);
+        void queryClient.invalidateQueries({ queryKey: ['conversations', profile.id] });
+        pingTimer = setInterval(() => {
+          if (ws?.readyState === WebSocket.OPEN) {
+            ws.send('ping');
+          }
+        }, 25000);
+      };
+
       ws.onmessage = (evt) => {
         try {
           const data = JSON.parse(evt.data as string) as {
             type?: string;
             conversation_id?: string;
+            message?: Message;
           };
-          if (data.type === 'message.created') {
-            void queryClient.invalidateQueries({ queryKey: ['conversations', profile.id] });
-            if (data.conversation_id) {
-              void queryClient.invalidateQueries({
-                queryKey: ['messages', data.conversation_id],
-              });
+          if (data.type === 'message.created' && data.conversation_id) {
+            const incoming = data.message;
+            if (incoming) {
+              queryClient.setQueryData<{ messages: Message[]; hasMore: boolean }>(
+                ['messages', data.conversation_id],
+                (old) => {
+                  if (!old) return old;
+                  if (old.messages.some((m) => m.id === incoming.id)) return old;
+                  return { ...old, messages: [...old.messages, incoming] };
+                }
+              );
             }
+            void queryClient.invalidateQueries({ queryKey: ['conversations', profile.id] });
+            void queryClient.invalidateQueries({
+              queryKey: ['messages', data.conversation_id],
+            });
+          } else if (data.type === 'conversation.updated') {
+            void queryClient.invalidateQueries({ queryKey: ['conversations', profile.id] });
           }
         } catch {
           // ignore malformed event
         }
       };
-    } catch {
-      // fallback to polling
-    }
+
+      ws.onclose = () => {
+        setWsConnected(false);
+        if (pingTimer) {
+          clearInterval(pingTimer);
+          pingTimer = null;
+        }
+        if (!closedByCleanup) {
+          const delayMs = Math.min(10000, 1000 * Math.pow(2, attempt));
+          attempt += 1;
+          reconnectTimer = setTimeout(connect, delayMs);
+        }
+      };
+
+      ws.onerror = () => {
+        ws?.close();
+      };
+    };
+
+    connect();
+
     return () => {
+      closedByCleanup = true;
+      setWsConnected(false);
+      if (reconnectTimer) clearTimeout(reconnectTimer);
+      if (pingTimer) clearInterval(pingTimer);
       ws?.close();
     };
   }, [profile?.id, queryClient]);
@@ -128,6 +187,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         profile,
         suspendedError,
         unreadCount,
+        wsConnected,
         refreshAuth,
         logout,
       }}

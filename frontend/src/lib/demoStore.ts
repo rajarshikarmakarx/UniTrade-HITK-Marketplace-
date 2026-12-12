@@ -28,17 +28,17 @@ interface DemoState {
 
 const STORAGE_KEY = 'unitrade_demo_state_v1';
 
-// Clean vector SVG data URLs so demo listings have crisp, offline-safe product visuals
+// Clean vector SVG data URLs so demo listings have crisp, warm light-mode product visuals
 function makeSvgThumb(title: string, subtitle: string, accent: string): string {
   const safeTitle = title.replace(/[<>&"']/g, '');
   const safeSub = subtitle.replace(/[<>&"']/g, '');
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="500" viewBox="0 0 800 500">
-    <rect width="800" height="500" fill="#111114"/>
-    <rect x="24" y="24" width="752" height="452" rx="16" fill="#18181C" stroke="#27272E" stroke-width="2"/>
-    <circle cx="400" cy="200" r="54" fill="${accent}" fill-opacity="0.18" stroke="${accent}" stroke-width="2"/>
-    <text x="400" y="208" text-anchor="middle" fill="#C6C0FF" font-family="monospace" font-size="24" font-weight="700">[U]</text>
-    <text x="400" y="305" text-anchor="middle" fill="#F4F4F5" font-family="sans-serif" font-size="26" font-weight="600">${safeTitle.slice(0, 32)}</text>
-    <text x="400" y="342" text-anchor="middle" fill="#A1A1AA" font-family="monospace" font-size="16">${safeSub}</text>
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600" viewBox="0 0 800 600">
+    <rect width="800" height="600" fill="#F3ECE9"/>
+    <rect x="28" y="28" width="744" height="544" rx="20" fill="#FFFFFF" stroke="#E8DFDC" stroke-width="2"/>
+    <circle cx="400" cy="240" r="56" fill="#F4E6E7" stroke="${accent}" stroke-width="2"/>
+    <text x="400" y="248" text-anchor="middle" fill="#7A1C24" font-family="sans-serif" font-size="24" font-weight="800">HITK</text>
+    <text x="400" y="348" text-anchor="middle" fill="#23191A" font-family="sans-serif" font-size="26" font-weight="700">${safeTitle.slice(0, 32)}</text>
+    <text x="400" y="384" text-anchor="middle" fill="#6E5D5F" font-family="sans-serif" font-size="16" font-weight="500">${safeSub}</text>
   </svg>`;
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
 }
@@ -95,6 +95,18 @@ function createInitialDemoState(): DemoState {
       is_admin: false,
       status: 'active',
       created_at: h(850),
+    },
+    {
+      id: 'demo-test-buyer',
+      full_name: 'Test Buyer',
+      department: 'Electronics & Communication Engineering',
+      academic_year: '1st Year',
+      avatar_url: null,
+      expected_graduation_year: 2030,
+      reverify_required: false,
+      is_admin: false,
+      status: 'active',
+      created_at: h(500),
     },
   ];
 

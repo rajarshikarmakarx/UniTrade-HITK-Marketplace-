@@ -37,7 +37,7 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-dark-surface flex items-center justify-center font-mono text-xs text-dark-on-surface-variant">
+      <div className="min-h-screen bg-canvas flex items-center justify-center text-sm font-medium text-ink-secondary">
         Loading UniTrade...
       </div>
     );

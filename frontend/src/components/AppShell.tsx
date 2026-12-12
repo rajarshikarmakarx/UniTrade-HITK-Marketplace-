@@ -1,294 +1,326 @@
 import React, { useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Activity,
-  Home,
+  Bell,
+  ChevronDown,
   LogOut,
+  Menu,
   MessageSquare,
-  Plus,
-  Search,
   Shield,
-  ShieldCheck,
   User,
+  X,
 } from 'lucide-react';
 import { useAuth } from '../app/AuthContext';
-import { isDemoMode } from '../lib/authStorage';
 import { getInitials } from '../lib/format';
+import { getNotifications, markNotificationRead } from '../lib/marketplaceApi';
+import { BrandMark } from './BrandMark';
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { profile, unreadCount, logout } = useAuth();
   const navigate = useNavigate();
-  const [searchTerm, setSearchTerm] = useState('');
-  const [menuOpen, setMenuOpen] = useState(false);
+  const queryClient = useQueryClient();
 
-  const handleSearch = (e: React.FormEvent) => {
-    e.preventDefault();
-    const q = searchTerm.trim();
-    navigate(q ? `/search?q=${encodeURIComponent(q)}` : '/search');
-  };
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+
+  const { data: notifications = [] } = useQuery({
+    queryKey: ['notifications', profile?.id],
+    queryFn: () => getNotifications(profile!.id),
+    enabled: Boolean(profile?.id),
+  });
+
+  const unreadNotifs = notifications.filter((n) => !n.read_at);
 
   return (
-    <div className="min-h-screen flex flex-col bg-dark-surface text-dark-on-surface">
-      {/* Top Announcement Strip */}
-      <div className="w-full bg-dark-surface-container-lowest border-b border-dark-outline-variant/50 py-1.5 px-gutter-md">
-        <div className="max-w-6xl mx-auto flex items-center justify-center gap-gutter-sm">
-          <ShieldCheck className="w-4 h-4 text-success shrink-0" aria-hidden="true" />
-          <p className="font-mono text-xs text-dark-on-surface-variant text-center">
-            Verified @heritageit.edu.in campus marketplace — Zero listing fees for students
-            {isDemoMode ? ' • LOCAL DEMO MODE' : ''}
-          </p>
-        </div>
-      </div>
+    <div className="min-h-screen flex flex-col bg-canvas text-ink">
+      {/* Global 72px Navigation Bar (matches mainpage.png: no navbar searchbox) */}
+      <header className="sticky top-0 z-40 w-full h-[72px] bg-[#FAF4F2]/95 backdrop-blur border-b border-border-subtle/50">
+        <div className="max-w-7xl mx-auto h-full px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
+          {/* Left Cluster: Brand + Primary Links */}
+          <div className="flex items-center gap-8">
+            <Link to="/" className="shrink-0">
+              <BrandMark size={30} />
+            </Link>
 
-      {/* Desktop / Tablet Sticky Navigation Header */}
-      <header className="sticky top-0 z-40 w-full border-b border-dark-outline-variant bg-dark-surface/95 backdrop-blur">
-        <div className="max-w-6xl mx-auto px-gutter-md sm:px-gutter-lg py-3 flex items-center justify-between gap-gutter-md">
-          <Link to="/" className="flex items-center gap-gutter-sm shrink-0">
-            <span className="inline-flex items-center justify-center w-8 h-8 rounded bg-dark-surface-container-high border border-dark-outline-variant font-mono text-xs font-semibold text-dark-primary">
-              [U]
-            </span>
-            <span className="font-headline text-lg font-semibold text-dark-on-surface">
-              UniTrade
-            </span>
-          </Link>
-
-          {/* Search Input (Desktop) */}
-          <form onSubmit={handleSearch} className="hidden md:flex flex-1 max-w-sm relative">
-            <Search
-              className="w-4 h-4 text-dark-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2"
-              aria-hidden="true"
-            />
-            <input
-              type="search"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Search drafter, lab coat, cycle..."
-              aria-label="Search marketplace"
-              className="w-full pl-9 pr-3 py-2 rounded bg-dark-surface-container-low border border-dark-outline-variant text-sm text-dark-on-surface placeholder:text-dark-on-surface-variant focus:border-accent focus:outline-none"
-            />
-          </form>
-
-          {/* Primary Links (Desktop) */}
-          <nav aria-label="Primary" className="hidden md:flex items-center gap-5">
-            <NavLink
-              to="/browse"
-              className={({ isActive }) =>
-                `text-sm font-medium transition-colors duration-state-change ${
-                  isActive
-                    ? 'text-dark-on-surface'
-                    : 'text-dark-on-surface-variant hover:text-dark-on-surface'
-                }`
-              }
-            >
-              Browse
-            </NavLink>
-            {profile && (
-              <>
-                <NavLink
-                  to="/inbox"
-                  className={({ isActive }) =>
-                    `inline-flex items-center gap-1.5 text-sm font-medium transition-colors duration-state-change ${
-                      isActive
-                        ? 'text-dark-on-surface'
-                        : 'text-dark-on-surface-variant hover:text-dark-on-surface'
-                    }`
-                  }
-                >
-                  <span>Inbox</span>
-                  {unreadCount > 0 && (
-                    <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-dark-primary-container text-dark-on-primary-container font-mono text-xs tabular-nums">
-                      {unreadCount}
-                    </span>
-                  )}
-                </NavLink>
-                <NavLink
-                  to="/activity"
-                  className={({ isActive }) =>
-                    `text-sm font-medium transition-colors duration-state-change ${
-                      isActive
-                        ? 'text-dark-on-surface'
-                        : 'text-dark-on-surface-variant hover:text-dark-on-surface'
-                    }`
-                  }
-                >
-                  My Activity
-                </NavLink>
-              </>
-            )}
-            {profile?.is_admin && (
+            <nav aria-label="Primary" className="hidden md:flex items-center gap-7">
               <NavLink
-                to="/admin"
+                to="/browse"
                 className={({ isActive }) =>
-                  `inline-flex items-center gap-1 text-sm font-medium transition-colors duration-state-change ${
-                    isActive
-                      ? 'text-dark-primary'
-                      : 'text-dark-on-surface-variant hover:text-dark-primary'
+                  `inline-flex items-center gap-1 text-sm font-semibold transition-colors ${
+                    isActive ? 'text-brand' : 'text-ink-body hover:text-brand'
                   }`
                 }
               >
-                <Shield className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Admin</span>
+                <span>Marketplace</span>
+                <ChevronDown className="w-3.5 h-3.5 opacity-70" aria-hidden="true" />
               </NavLink>
-            )}
-          </nav>
+              <NavLink
+                to={profile ? '/inbox' : '/login?redirect=/inbox'}
+                className={({ isActive }) =>
+                  `inline-flex items-center gap-1.5 text-sm font-semibold transition-colors ${
+                    isActive ? 'text-brand' : 'text-ink-body hover:text-brand'
+                  }`
+                }
+              >
+                <span>Messages</span>
+                {profile && unreadCount > 0 && (
+                  <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-brand text-white text-[11px] font-bold tabular-nums">
+                    {unreadCount}
+                  </span>
+                )}
+              </NavLink>
+              <NavLink
+                to={profile ? '/activity' : '/login?redirect=/activity'}
+                className={({ isActive }) =>
+                  `text-sm font-semibold transition-colors ${
+                    isActive ? 'text-brand' : 'text-ink-body hover:text-brand'
+                  }`
+                }
+              >
+                My Activity
+              </NavLink>
+              <a
+                href="/#about-section"
+                className="text-sm font-semibold text-ink-body hover:text-brand transition-colors"
+              >
+                About
+              </a>
+              {profile?.is_admin && (
+                <NavLink
+                  to="/admin"
+                  className={({ isActive }) =>
+                    `inline-flex items-center gap-1 text-sm font-semibold transition-colors ${
+                      isActive ? 'text-brand' : 'text-ink-secondary hover:text-brand'
+                    }`
+                  }
+                >
+                  <Shield className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Admin</span>
+                </NavLink>
+              )}
+            </nav>
+          </div>
 
-          {/* Right Actions */}
-          <div className="flex items-center gap-gutter-sm shrink-0">
+          {/* Right Cluster: Notification Bell + Avatar Dropdown / Auth */}
+          <div className="flex items-center gap-3">
+            {profile ? (
+              <>
+                {/* Notification Bell */}
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNotifOpen((o) => !o);
+                      setMenuOpen(false);
+                    }}
+                    aria-label="Notifications"
+                    className="relative inline-flex items-center justify-center w-9 h-9 rounded-full text-ink-body hover:bg-surface-muted transition-colors"
+                  >
+                    <Bell className="w-5 h-5" aria-hidden="true" />
+                    {unreadNotifs.length > 0 && (
+                      <span className="absolute top-1.5 right-2 w-2 h-2 rounded-full bg-brand" />
+                    )}
+                  </button>
+
+                  {notifOpen && (
+                    <div
+                      onMouseLeave={() => setNotifOpen(false)}
+                      className="absolute right-0 mt-2 w-72 rounded-[16px] bg-surface border border-border-subtle shadow-card-hover p-3 z-50"
+                    >
+                      <p className="text-xs font-bold text-ink pb-2 border-b border-border-subtle">
+                        Notifications
+                      </p>
+                      {unreadNotifs.length === 0 ? (
+                        <p className="py-4 text-xs text-ink-secondary text-center">
+                          You&apos;re all caught up!
+                        </p>
+                      ) : (
+                        <div className="divide-y divide-border-subtle max-h-60 overflow-y-auto">
+                          {unreadNotifs.map((n) => (
+                            <div key={n.id} className="py-2.5 flex flex-col gap-1">
+                              <p className="text-xs font-bold text-ink">{n.title}</p>
+                              <p className="text-xs text-ink-body">{n.body}</p>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  void markNotificationRead(n.id).then(() =>
+                                    queryClient.invalidateQueries({ queryKey: ['notifications'] })
+                                  )
+                                }
+                                className="self-end text-[11px] font-semibold text-brand hover:underline"
+                              >
+                                Dismiss
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {/* User Avatar + Chevron Dropdown */}
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen((o) => !o);
+                      setNotifOpen(false);
+                    }}
+                    aria-label="Open profile menu"
+                    aria-expanded={menuOpen}
+                    className="inline-flex items-center gap-1.5 rounded-full hover:opacity-90 transition-opacity"
+                  >
+                    <span className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-brand text-white text-xs font-bold">
+                      {getInitials(profile.full_name)}
+                    </span>
+                    <ChevronDown className="w-3.5 h-3.5 text-ink-secondary" aria-hidden="true" />
+                  </button>
+                  {menuOpen && (
+                    <div
+                      onMouseLeave={() => setMenuOpen(false)}
+                      className="absolute right-0 mt-2 w-56 rounded-[16px] bg-surface border border-border-subtle shadow-card-hover p-1.5 z-50"
+                    >
+                      <div className="px-3 py-2 border-b border-border-subtle">
+                        <p className="text-sm font-bold text-ink truncate">
+                          {profile.full_name}
+                        </p>
+                        <p className="text-xs text-ink-secondary truncate">
+                          {profile.academic_year} • {profile.department}
+                        </p>
+                      </div>
+                      <Link
+                        to="/activity"
+                        onClick={() => setMenuOpen(false)}
+                        className="flex items-center gap-2 px-3 py-2 text-sm text-ink-body hover:bg-surface-muted rounded-control"
+                      >
+                        <Activity className="w-4 h-4 text-brand" aria-hidden="true" />
+                        <span>My Activity</span>
+                      </Link>
+                      <Link
+                        to="/inbox"
+                        onClick={() => setMenuOpen(false)}
+                        className="flex items-center gap-2 px-3 py-2 text-sm text-ink-body hover:bg-surface-muted rounded-control"
+                      >
+                        <MessageSquare className="w-4 h-4 text-brand" aria-hidden="true" />
+                        <span>Messages</span>
+                      </Link>
+                      <Link
+                        to="/profile"
+                        onClick={() => setMenuOpen(false)}
+                        className="flex items-center gap-2 px-3 py-2 text-sm text-ink-body hover:bg-surface-muted rounded-control"
+                      >
+                        <User className="w-4 h-4 text-brand" aria-hidden="true" />
+                        <span>Profile Settings</span>
+                      </Link>
+                      {profile.is_admin && (
+                        <Link
+                          to="/admin"
+                          onClick={() => setMenuOpen(false)}
+                          className="flex items-center gap-2 px-3 py-2 text-sm font-semibold text-brand hover:bg-brand-tint rounded-control"
+                        >
+                          <Shield className="w-4 h-4" aria-hidden="true" />
+                          <span>Admin Console</span>
+                        </Link>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMenuOpen(false);
+                          void logout().then(() => navigate('/login'));
+                        }}
+                        className="w-full flex items-center gap-2 px-3 py-2 text-sm text-status-sold-text hover:bg-status-sold-bg rounded-control text-left"
+                      >
+                        <LogOut className="w-4 h-4" aria-hidden="true" />
+                        <span>Log out</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </>
+            ) : (
+              <div className="hidden md:flex items-center gap-2.5">
+                <Link
+                  to="/login"
+                  className="px-4 py-2 rounded-control bg-surface border border-border-subtle text-sm font-semibold text-ink hover:bg-surface-muted transition-colors"
+                >
+                  Log in
+                </Link>
+                <Link
+                  to="/login?redirect=/sell"
+                  className="px-4 py-2 rounded-control bg-brand text-white text-sm font-semibold hover:bg-brand-hover transition-colors"
+                >
+                  Sell Something
+                </Link>
+              </div>
+            )}
+
+            {/* Mobile Hamburger Menu (< 768px) */}
+            <button
+              type="button"
+              onClick={() => setMobileNavOpen((o) => !o)}
+              aria-label="Toggle mobile menu"
+              className="md:hidden inline-flex items-center justify-center w-10 h-10 rounded-control border border-border-subtle bg-surface text-ink"
+            >
+              {mobileNavOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+            </button>
+          </div>
+        </div>
+
+        {/* Mobile Drawer */}
+        {mobileNavOpen && (
+          <div className="md:hidden bg-surface border-b border-border-subtle px-4 py-4 flex flex-col gap-1.5 shadow-card-hover">
+            <Link
+              to="/browse"
+              onClick={() => setMobileNavOpen(false)}
+              className="px-3 py-2 rounded-control text-sm font-semibold text-ink hover:bg-surface-muted"
+            >
+              Marketplace
+            </Link>
+            <Link
+              to={profile ? '/sell' : '/login?redirect=/sell'}
+              onClick={() => setMobileNavOpen(false)}
+              className="px-3 py-2 rounded-control text-sm font-semibold text-ink hover:bg-surface-muted"
+            >
+              Sell Something
+            </Link>
+            <Link
+              to={profile ? '/inbox' : '/login?redirect=/inbox'}
+              onClick={() => setMobileNavOpen(false)}
+              className="px-3 py-2 rounded-control text-sm font-semibold text-ink hover:bg-surface-muted flex items-center justify-between"
+            >
+              <span>Messages</span>
+              {profile && unreadCount > 0 && (
+                <span className="px-2 py-0.5 rounded-full bg-brand text-white text-xs font-bold">
+                  {unreadCount}
+                </span>
+              )}
+            </Link>
+            <Link
+              to={profile ? '/activity' : '/login?redirect=/activity'}
+              onClick={() => setMobileNavOpen(false)}
+              className="px-3 py-2 rounded-control text-sm font-semibold text-ink hover:bg-surface-muted"
+            >
+              My Activity
+            </Link>
             {!profile && (
               <Link
                 to="/login"
-                className="inline-flex items-center justify-center px-3 sm:px-4 min-h-[40px] rounded bg-dark-surface-container-high border border-dark-outline-variant text-dark-on-surface text-sm font-medium hover:bg-dark-surface-container-highest transition-colors duration-state-change"
+                onClick={() => setMobileNavOpen(false)}
+                className="mt-1 px-4 py-2.5 rounded-control bg-brand text-white text-sm font-semibold text-center"
               >
                 Log in
               </Link>
             )}
-            <Link
-              to={profile ? '/sell' : '/login?redirect=/sell'}
-              className="inline-flex items-center justify-center gap-1.5 px-3 sm:px-4 min-h-[40px] rounded bg-dark-inverse-surface text-dark-inverse-on-surface text-sm font-medium hover:opacity-90 transition-opacity duration-state-change"
-            >
-              <Plus className="w-4 h-4" aria-hidden="true" />
-              <span>{profile ? 'Sell' : 'List an Item'}</span>
-            </Link>
-
-            {profile && (
-              <div className="relative">
-                <button
-                  type="button"
-                  onClick={() => setMenuOpen((o) => !o)}
-                  aria-label="Open profile menu"
-                  aria-expanded={menuOpen}
-                  className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-dark-surface-container-high border border-dark-outline-variant text-xs font-mono font-semibold text-dark-primary hover:border-accent"
-                >
-                  {getInitials(profile.full_name)}
-                </button>
-                {menuOpen && (
-                  <div
-                    className="absolute right-0 mt-2 w-56 rounded-md bg-dark-surface-container border border-dark-outline-variant p-1.5 shadow-xl z-50"
-                    onMouseLeave={() => setMenuOpen(false)}
-                  >
-                    <div className="px-3 py-2 border-b border-dark-outline-variant">
-                      <p className="text-sm font-semibold text-dark-on-surface truncate">
-                        {profile.full_name}
-                      </p>
-                      <p className="font-mono text-xs text-dark-on-surface-variant truncate">
-                        {profile.academic_year} • {profile.department}
-                      </p>
-                    </div>
-                    <Link
-                      to="/profile"
-                      onClick={() => setMenuOpen(false)}
-                      className="flex items-center gap-2 px-3 py-2 text-sm text-dark-on-surface hover:bg-dark-surface-container-high rounded"
-                    >
-                      <User className="w-4 h-4" aria-hidden="true" />
-                      <span>Profile & Settings</span>
-                    </Link>
-                    <Link
-                      to="/activity"
-                      onClick={() => setMenuOpen(false)}
-                      className="flex items-center gap-2 px-3 py-2 text-sm text-dark-on-surface hover:bg-dark-surface-container-high rounded"
-                    >
-                      <Activity className="w-4 h-4" aria-hidden="true" />
-                      <span>My Activity</span>
-                    </Link>
-                    {profile.is_admin && (
-                      <Link
-                        to="/admin"
-                        onClick={() => setMenuOpen(false)}
-                        className="flex items-center gap-2 px-3 py-2 text-sm text-dark-primary hover:bg-dark-surface-container-high rounded"
-                      >
-                        <Shield className="w-4 h-4" aria-hidden="true" />
-                        <span>Moderation Console</span>
-                      </Link>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setMenuOpen(false);
-                        void logout().then(() => navigate('/login'));
-                      }}
-                      className="w-full flex items-center gap-2 px-3 py-2 text-sm text-dark-error hover:bg-dark-surface-container-high rounded text-left"
-                    >
-                      <LogOut className="w-4 h-4" aria-hidden="true" />
-                      <span>Log out</span>
-                    </button>
-                  </div>
-                )}
-              </div>
-            )}
           </div>
-        </div>
+        )}
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 pb-20 md:pb-12">{children}</main>
-
-      {/* Mobile Bottom Tab Bar (PRD Section 8: Home, Search, Sell, Inbox, Profile) */}
-      <nav
-        aria-label="Mobile navigation"
-        className="md:hidden fixed bottom-0 inset-x-0 z-40 border-t border-dark-outline-variant bg-dark-surface-container-low/95 backdrop-blur flex items-center justify-around px-2 py-1"
-      >
-        <NavLink
-          to="/"
-          end
-          className={({ isActive }) =>
-            `flex flex-col items-center justify-center min-w-[44px] min-h-[44px] px-2 text-xs ${
-              isActive ? 'text-dark-primary' : 'text-dark-on-surface-variant'
-            }`
-          }
-        >
-          <Home className="w-5 h-5" aria-hidden="true" />
-          <span>Home</span>
-        </NavLink>
-        <NavLink
-          to="/search"
-          className={({ isActive }) =>
-            `flex flex-col items-center justify-center min-w-[44px] min-h-[44px] px-2 text-xs ${
-              isActive ? 'text-dark-primary' : 'text-dark-on-surface-variant'
-            }`
-          }
-        >
-          <Search className="w-5 h-5" aria-hidden="true" />
-          <span>Search</span>
-        </NavLink>
-        <NavLink
-          to="/sell"
-          className={({ isActive }) =>
-            `flex flex-col items-center justify-center min-w-[44px] min-h-[44px] px-2 text-xs ${
-              isActive ? 'text-dark-primary' : 'text-dark-on-surface-variant'
-            }`
-          }
-        >
-          <Plus className="w-5 h-5" aria-hidden="true" />
-          <span>Sell</span>
-        </NavLink>
-        <NavLink
-          to="/inbox"
-          className={({ isActive }) =>
-            `relative flex flex-col items-center justify-center min-w-[44px] min-h-[44px] px-2 text-xs ${
-              isActive ? 'text-dark-primary' : 'text-dark-on-surface-variant'
-            }`
-          }
-        >
-          <MessageSquare className="w-5 h-5" aria-hidden="true" />
-          <span>Inbox</span>
-          {unreadCount > 0 && (
-            <span className="absolute top-1 right-1 min-w-[16px] h-4 px-1 rounded-full bg-dark-primary-container text-dark-on-primary-container font-mono text-[10px] leading-4 text-center tabular-nums">
-              {unreadCount}
-            </span>
-          )}
-        </NavLink>
-        <NavLink
-          to={profile ? '/profile' : '/login'}
-          className={({ isActive }) =>
-            `flex flex-col items-center justify-center min-w-[44px] min-h-[44px] px-2 text-xs ${
-              isActive ? 'text-dark-primary' : 'text-dark-on-surface-variant'
-            }`
-          }
-        >
-          <User className="w-5 h-5" aria-hidden="true" />
-          <span>{profile ? 'Profile' : 'Log in'}</span>
-        </NavLink>
-      </nav>
+      <main className="flex-1">{children}</main>
     </div>
   );
 }

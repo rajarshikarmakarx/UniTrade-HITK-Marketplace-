@@ -61,11 +61,11 @@ BEGIN
   ON CONFLICT (key) DO UPDATE
   SET
     count = CASE
-      WHEN rate_limits.window_start + make_interval(secs => p_window_seconds) <= v_now THEN 1
+      WHEN rate_limits.window_start + (p_window_seconds * interval '1 second') <= v_now THEN 1
       ELSE rate_limits.count + 1
     END,
     window_start = CASE
-      WHEN rate_limits.window_start + make_interval(secs => p_window_seconds) <= v_now THEN v_now
+      WHEN rate_limits.window_start + (p_window_seconds * interval '1 second') <= v_now THEN v_now
       ELSE rate_limits.window_start
     END
   RETURNING count INTO v_count;

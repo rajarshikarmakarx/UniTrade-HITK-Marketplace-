@@ -260,3 +260,195 @@ def test_idempotent_conversation_messaging_and_admin_audit(
         ).status_code
         == 200
     )
+
+
+def test_local_and_cloudflare_r2_image_storage(
+    client: TestClient, fake_db: FakePostgresDB, monkeypatch
+) -> None:
+    _seed_student(fake_db, "seller-img", "Priya")
+    hdr = {"Authorization": f"Bearer {make_token('seller-img')}"}
+
+    # 1. Local storage upload & retrieval
+    up = client.post(
+        "/api/uploads/listing-image",
+        headers=hdr,
+        files={
+            "full": ("photo.webp", b"fake-webp-bytes", "image/webp"),
+            "thumb": ("thumb.webp", b"fake-thumb-bytes", "image/webp"),
+        },
+    )
+    assert up.status_code == 200
+    paths = up.json()
+    assert paths["storage_path"].startswith("/api/media/seller-img/")
+    assert paths["thumb_path"].startswith("/api/media/seller-img/")
+
+    fetched = client.get(paths["storage_path"])
+    assert fetched.status_code == 200
+    assert fetched.content == b"fake-webp-bytes"
+
+    # Reject disallowed MIME types
+    bad_mime = client.post(
+        "/api/uploads/listing-image",
+        headers=hdr,
+        files={"full": ("bad.pdf", b"%PDF", "application/pdf")},
+    )
+    assert bad_mime.status_code == 400
+
+    # 2. Cloudflare R2 backend upload & R2 public CDN path validation
+    from api.core.config import Settings, get_settings
+    from api.core.storage import R2StorageBackend
+    from api.index import app
+
+    put_calls: list[dict] = []
+
+    class FakeS3Client:
+        def put_object(self, **kwargs) -> None:
+            put_calls.append(kwargs)
+
+    monkeypatch.setattr("api.core.storage.boto3.client", lambda *a, **kw: FakeS3Client())
+    r2_settings = Settings(
+        _env_file=None,
+        database_url="postgresql://fake/fake",
+        jwt_secret="test-super-secret-jwt-key-at-least-32-chars",
+        allowed_email_domains="heritageit.edu.in",
+        storage_backend="r2",
+        r2_account_id="acct-123",
+        r2_access_key_id="key-123",
+        r2_secret_access_key="sec-123",
+        r2_bucket_name="unitrade-media",
+        r2_public_base_url="https://media.unitrade.in",
+    )
+    app.dependency_overrides[get_settings] = lambda: r2_settings
+
+    r2_up = client.post(
+        "/api/uploads/listing-image",
+        headers=hdr,
+        files={"full": ("cycle.webp", b"r2-bytes", "image/webp")},
+    )
+    assert r2_up.status_code == 200
+    r2_url = r2_up.json()["storage_path"]
+    assert r2_url.startswith("https://media.unitrade.in/seller-img/")
+    assert len(put_calls) == 1
+    assert put_calls[0]["Bucket"] == "unitrade-media"
+
+    # R2 URL accepted on listing create; arbitrary external URL rejected
+    ok_listing = client.post(
+        "/api/listings",
+        headers=hdr,
+        json={
+            "category_id": "cat-ed",
+            "title": "Hero Cycle 26T",
+            "description": "Clean",
+            "price_inr": 3000,
+            "condition": "good",
+            "images": [{"storage_path": r2_url}],
+        },
+    )
+    assert ok_listing.status_code == 201
+
+    bad_listing = client.post(
+        "/api/listings",
+        headers=hdr,
+        json={
+            "category_id": "cat-ed",
+            "title": "Spoofed URL",
+            "description": "Test",
+            "price_inr": 500,
+            "condition": "good",
+            "images": [{"storage_path": "https://evil.example.com/seller-img/x.webp"}],
+        },
+    )
+    assert bad_listing.status_code == 400
+    assert isinstance(R2StorageBackend(r2_settings), R2StorageBackend)
+
+
+def test_dev_login_no_otp_and_disabled_in_prod(
+    client: TestClient, fake_db: FakePostgresDB
+) -> None:
+    from api.core.config import Settings, get_settings
+    from api.index import app
+
+    # 1. Disabled by default (production safety)
+    assert client.get("/api/auth/config").json()["dev_login_enabled"] is False
+    disabled_res = client.post(
+        "/api/auth/dev-login",
+        json={"email": "dev.student@heritageit.edu.in", "password": "unitrade-dev"},
+    )
+    assert disabled_res.status_code == 403
+
+    # 2. Enabled in local dev -> issues JWT without sending any OTP
+    dev_settings = Settings(
+        _env_file=None,
+        database_url="postgresql://fake/fake",
+        jwt_secret="test-super-secret-jwt-key-at-least-32-chars",
+        allowed_email_domains="heritageit.edu.in",
+        allow_dev_login=True,
+        dev_login_password="unitrade-dev",
+    )
+    app.dependency_overrides[get_settings] = lambda: dev_settings
+
+    assert client.get("/api/auth/config").json()["dev_login_enabled"] is True
+
+    wrong_pw = client.post(
+        "/api/auth/dev-login",
+        json={"email": "dev.student@heritageit.edu.in", "password": "wrong"},
+    )
+    assert wrong_pw.status_code == 401
+
+    ok = client.post(
+        "/api/auth/dev-login",
+        json={
+            "email": "dev.admin@heritageit.edu.in",
+            "password": "unitrade-dev",
+            "is_admin": True,
+        },
+    )
+    assert ok.status_code == 200
+    body = ok.json()
+    assert "access_token" in body
+    assert "refresh_token" in body
+    assert fake_db.users[-1]["is_admin"] is True
+    assert len(fake_db.otp_codes) == 0
+
+
+def test_realtime_websocket_inbox_pushes_messages(
+    client: TestClient, fake_db: FakePostgresDB
+) -> None:
+    _seed_student(fake_db, "seller-ws", "Seller")
+    _seed_student(fake_db, "buyer-ws", "Buyer")
+    seller_tok = make_token("seller-ws")
+    buyer_hdr = {"Authorization": f"Bearer {make_token('buyer-ws')}"}
+    seller_hdr = {"Authorization": f"Bearer {seller_tok}"}
+
+    listing_id = client.post(
+        "/api/listings",
+        headers=seller_hdr,
+        json={
+            "category_id": "cat-ed",
+            "title": "Realtime Test Kit",
+            "description": "Test",
+            "price_inr": 350,
+            "condition": "good",
+            "images": [{"storage_path": "seller-ws/item.webp"}],
+        },
+    ).json()["listing"]["id"]
+
+    convo_id = client.post(
+        "/api/conversations", headers=buyer_hdr, json={"listing_id": listing_id}
+    ).json()["conversation"]["id"]
+
+    with client.websocket_connect(f"/api/ws/inbox?token={seller_tok}") as ws:
+        ws.send_text("ping")
+        assert ws.receive_json() == {"type": "pong"}
+
+        res = client.post(
+            f"/api/conversations/{convo_id}/messages",
+            headers=buyer_hdr,
+            json={"body": "Hello in realtime!"},
+        )
+        assert res.status_code == 201
+        event = ws.receive_json()
+        assert event["type"] == "message.created"
+        assert event["conversation_id"] == convo_id
+        assert event["message"]["body"] == "Hello in realtime!"
+

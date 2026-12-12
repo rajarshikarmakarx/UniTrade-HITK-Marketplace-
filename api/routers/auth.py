@@ -15,6 +15,7 @@ from api.routers.profile import sanitize_profile
 from api.schemas.models import (
     CheckEmailRequest,
     CheckEmailResponse,
+    DevLoginRequest,
     RefreshTokenRequest,
     VerifyOtpRequest,
 )
@@ -83,6 +84,106 @@ async def request_otp(
         domain=domain,
         message="OTP sent to your college email. Valid for 10 minutes.",
     )
+
+
+async def _get_or_create_user(email: str, db: Database) -> dict:
+    user = await db.fetch_one(
+        "SELECT * FROM public.users WHERE email = %s",
+        (email,),
+    )
+    if not user:
+        user = await db.fetch_one(
+            "INSERT INTO public.users (email) VALUES (%s) RETURNING *",
+            (email,),
+        )
+    assert user is not None
+    return user
+
+
+async def _issue_session_response(
+    user: dict, settings: Settings, db: Database
+) -> dict:
+    if user.get("status") == "suspended":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={
+                "code": "ACCOUNT_SUSPENDED",
+                "message": "Your account has been suspended by a campus moderator.",
+                "reason": user.get("suspended_reason") or "Policy violation",
+            },
+        )
+    if user.get("status") == "deactivated":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={
+                "code": "ACCOUNT_DEACTIVATED",
+                "message": "This account has been deactivated.",
+            },
+        )
+
+    now = datetime.now(timezone.utc)
+    user_id = str(user["id"])
+    access_token = create_access_token(user_id, settings)
+    refresh_raw = secrets.token_urlsafe(48)
+    refresh_exp = now + timedelta(days=settings.refresh_token_days)
+
+    await db.execute(
+        """
+        INSERT INTO public.refresh_tokens (user_id, token_hash, expires_at)
+        VALUES (%s, %s, %s)
+        """,
+        (user_id, hash_secret(refresh_raw), refresh_exp),
+    )
+
+    onboarded = bool(
+        user.get("full_name") and user.get("department") and user.get("academic_year")
+    )
+    return {
+        "access_token": access_token,
+        "refresh_token": refresh_raw,
+        "is_new_user": not onboarded,
+        "profile": sanitize_profile(user) if onboarded else None,
+    }
+
+
+@router.get("/config")
+async def get_auth_config(settings: Settings = Depends(get_settings)) -> dict:
+    return {"dev_login_enabled": settings.allow_dev_login}
+
+
+@router.post("/dev-login")
+async def dev_login(
+    payload: DevLoginRequest,
+    settings: Settings = Depends(get_settings),
+    db: Database = Depends(get_db),
+) -> dict:
+    """Password-based login for local development without sending OTP emails."""
+    if not settings.allow_dev_login:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Developer quick login is disabled.",
+        )
+
+    _validate_college_email(payload.email, settings)
+
+    if not settings.dev_login_password or not hmac.compare_digest(
+        payload.password, settings.dev_login_password
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid developer password.",
+        )
+
+    user = await _get_or_create_user(payload.email, db)
+    if payload.is_admin and not user.get("is_admin"):
+        updated = await db.fetch_one(
+            "UPDATE public.users SET is_admin = true WHERE id = %s RETURNING *",
+            (user["id"],),
+        )
+        if updated:
+            user = updated
+
+    return await _issue_session_response(user, settings, db)
 
 
 # Backwards-compatible alias
@@ -160,61 +261,8 @@ async def verify_otp(
         (record["id"],),
     )
 
-    user = await db.fetch_one(
-        "SELECT * FROM public.users WHERE email = %s",
-        (payload.email,),
-    )
-    if not user:
-        user = await db.fetch_one(
-            """
-            INSERT INTO public.users (email)
-            VALUES (%s)
-            RETURNING *
-            """,
-            (payload.email,),
-        )
-    assert user is not None
-
-    if user.get("status") == "suspended":
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail={
-                "code": "ACCOUNT_SUSPENDED",
-                "message": "Your account has been suspended by a campus moderator.",
-                "reason": user.get("suspended_reason") or "Policy violation",
-            },
-        )
-    if user.get("status") == "deactivated":
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail={
-                "code": "ACCOUNT_DEACTIVATED",
-                "message": "This account has been deactivated.",
-            },
-        )
-
-    user_id = str(user["id"])
-    access_token = create_access_token(user_id, settings)
-    refresh_raw = secrets.token_urlsafe(48)
-    refresh_exp = now + timedelta(days=settings.refresh_token_days)
-
-    await db.execute(
-        """
-        INSERT INTO public.refresh_tokens (user_id, token_hash, expires_at)
-        VALUES (%s, %s, %s)
-        """,
-        (user_id, hash_secret(refresh_raw), refresh_exp),
-    )
-
-    onboarded = bool(
-        user.get("full_name") and user.get("department") and user.get("academic_year")
-    )
-    return {
-        "access_token": access_token,
-        "refresh_token": refresh_raw,
-        "is_new_user": not onboarded,
-        "profile": sanitize_profile(user) if onboarded else None,
-    }
+    user = await _get_or_create_user(payload.email, db)
+    return await _issue_session_response(user, settings, db)
 
 
 @router.post("/refresh")

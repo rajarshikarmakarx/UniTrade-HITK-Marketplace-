@@ -1,12 +1,19 @@
 from __future__ import annotations
 
-import os
 from functools import lru_cache
+from pathlib import Path
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+ROOT_ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(
+        env_file=str(ROOT_ENV_FILE),
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
 
     database_url: str = "postgresql://unitrade:unitrade_dev_pass@localhost:5432/unitrade"
     jwt_secret: str = "dev-only-change-me-32-chars-minimum-secret"
@@ -17,12 +24,33 @@ class Settings(BaseSettings):
     brevo_sender_email: str = "noreply@unitrade.campus"
     brevo_sender_name: str = "UniTrade Campus Marketplace"
     allow_dev_otp_log: bool = True
+    allow_dev_login: bool = False
+    dev_login_password: str = "unitrade-dev"
 
     allowed_email_domains: str = "heritageit.edu.in"
     email_roll_number_regex: str = ""
     cron_secret: str = ""
+
+    storage_backend: str = "local"  # "local" | "r2"
     upload_dir: str = "./uploads"
+    r2_account_id: str = ""
+    r2_access_key_id: str = ""
+    r2_secret_access_key: str = ""
+    r2_bucket_name: str = "unitrade-media"
+    r2_endpoint_url: str = ""
+    r2_public_base_url: str = ""
+
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000"
+
+    @field_validator("storage_backend")
+    @classmethod
+    def normalize_storage_backend(cls, v: str) -> str:
+        return v.strip().lower()
+
+    @field_validator("r2_public_base_url")
+    @classmethod
+    def normalize_r2_public_url(cls, v: str) -> str:
+        return v.strip().rstrip("/")
 
     @property
     def allowed_domains_list(self) -> list[str]:
@@ -36,29 +64,15 @@ class Settings(BaseSettings):
     def cors_origins_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
 
+    @property
+    def effective_r2_endpoint(self) -> str:
+        if self.r2_endpoint_url:
+            return self.r2_endpoint_url.rstrip("/")
+        if self.r2_account_id:
+            return f"https://{self.r2_account_id}.r2.cloudflarestorage.com"
+        return ""
+
 
 @lru_cache
 def get_settings() -> Settings:
-    return Settings(
-        database_url=os.getenv(
-            "DATABASE_URL",
-            "postgresql://unitrade:unitrade_dev_pass@localhost:5432/unitrade",
-        ),
-        jwt_secret=os.getenv(
-            "JWT_SECRET", "dev-only-change-me-32-chars-minimum-secret"
-        ),
-        access_token_minutes=int(os.getenv("ACCESS_TOKEN_MINUTES", "30")),
-        refresh_token_days=int(os.getenv("REFRESH_TOKEN_DAYS", "30")),
-        brevo_api_key=os.getenv("BREVO_API_KEY", ""),
-        brevo_sender_email=os.getenv("BREVO_SENDER_EMAIL", "noreply@unitrade.campus"),
-        brevo_sender_name=os.getenv("BREVO_SENDER_NAME", "UniTrade Campus Marketplace"),
-        allow_dev_otp_log=os.getenv("ALLOW_DEV_OTP_LOG", "true").lower() == "true",
-        allowed_email_domains=os.getenv("ALLOWED_EMAIL_DOMAINS", "heritageit.edu.in"),
-        email_roll_number_regex=os.getenv("EMAIL_ROLL_NUMBER_REGEX", ""),
-        cron_secret=os.getenv("CRON_SECRET", ""),
-        upload_dir=os.getenv("UPLOAD_DIR", "./uploads"),
-        cors_origins=os.getenv(
-            "CORS_ORIGINS",
-            "http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000",
-        ),
-    )
+    return Settings()

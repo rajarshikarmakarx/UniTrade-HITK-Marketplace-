@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { LayoutGrid, List, Plus, Search, SlidersHorizontal } from 'lucide-react';
+import { Plus, Search, SlidersHorizontal } from 'lucide-react';
 import { useAuth } from '../../app/AuthContext';
 import { ListingCard } from '../../components/ListingCard';
 import {
@@ -10,7 +10,6 @@ import {
   searchListings,
   toggleSaveListing,
 } from '../../lib/marketplaceApi';
-import { conditionLabel, conditionToneClass, formatInr, formatRelativeTime } from '../../lib/format';
 import { CONDITIONS, type ListingCondition } from '../../types/domain';
 
 export function BrowsePage() {
@@ -32,7 +31,6 @@ export function BrowsePage() {
     (searchParams.get('sort') as 'newest' | 'price_asc' | 'price_desc') || 'newest'
   );
   const [page, setPage] = useState(Number(searchParams.get('page') || 1));
-  const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
   const [filtersOpen, setFiltersOpen] = useState(false);
 
   const activeSlug = slug || searchParams.get('category') || '';
@@ -61,7 +59,7 @@ export function BrowsePage() {
     enabled: Boolean(profile?.id),
   });
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, error } = useQuery({
     queryKey: [
       'listings',
       debouncedQuery,
@@ -130,24 +128,24 @@ export function BrowsePage() {
   };
 
   return (
-    <div className="max-w-6xl mx-auto px-gutter-md sm:px-gutter-lg py-8 flex flex-col gap-gutter-lg">
-      {/* Header & Controls */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-gutter-md">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col gap-6">
+      {/* Page Header & Search Controls */}
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div className="flex flex-col gap-1">
-          <span className="font-mono text-xs text-dark-primary uppercase">
-            CAMPUS INVENTORY • {total} AVAILABLE
+          <span className="inline-flex self-start px-2.5 py-0.5 rounded-full bg-brand-tint text-brand text-xs font-bold">
+            {total} {total === 1 ? 'item' : 'items'} available
           </span>
-          <h1 className="font-headline text-2xl sm:text-4xl font-semibold text-dark-on-surface">
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-ink">
             {activeSlug
               ? categories.find((c) => c.slug === activeSlug)?.name || 'Category'
               : 'Browse campus gear'}
           </h1>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2.5">
           <div className="relative flex-1 min-w-[220px] sm:w-64">
             <Search
-              className="w-4 h-4 text-dark-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2"
+              className="w-4 h-4 text-ink-muted absolute left-3.5 top-1/2 -translate-y-1/2"
               aria-hidden="true"
             />
             <input
@@ -156,7 +154,7 @@ export function BrowsePage() {
               onChange={(e) => setQueryInput(e.target.value)}
               placeholder="Search drafter, kettle, cycle..."
               aria-label="Search listings"
-              className="w-full pl-9 pr-3 py-2 min-h-[44px] rounded bg-dark-surface-container-low border border-dark-outline-variant text-sm text-dark-on-surface placeholder:text-dark-on-surface-variant focus:border-accent focus:outline-none"
+              className="w-full pl-10 pr-4 py-2.5 rounded-full bg-surface border border-border-subtle text-sm text-ink placeholder:text-ink-muted focus:border-brand focus:outline-none"
             />
           </div>
 
@@ -167,9 +165,9 @@ export function BrowsePage() {
               setSort(e.target.value as 'newest' | 'price_asc' | 'price_desc');
               setPage(1);
             }}
-            className="min-h-[44px] rounded bg-dark-surface-container-low border border-dark-outline-variant px-3 py-2 text-sm text-dark-on-surface focus:border-accent focus:outline-none"
+            className="px-3.5 py-2.5 rounded-control bg-surface border border-border-subtle text-sm font-semibold text-ink focus:border-brand focus:outline-none"
           >
-            <option value="newest">Newest first</option>
+            <option value="newest">Sort by: Newest</option>
             <option value="price_asc">Price: Low to High</option>
             <option value="price_desc">Price: High to Low</option>
           </select>
@@ -178,51 +176,24 @@ export function BrowsePage() {
             type="button"
             onClick={() => setFiltersOpen((v) => !v)}
             aria-expanded={filtersOpen}
-            className={`inline-flex items-center gap-1.5 px-3 min-h-[44px] rounded border text-sm ${
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-control border text-sm font-semibold transition-colors ${
               filtersOpen || condition || minPrice || maxPrice
-                ? 'bg-dark-surface-container-high border-accent text-dark-primary'
-                : 'bg-dark-surface-container-low border-dark-outline-variant text-dark-on-surface'
+                ? 'bg-brand-tint border-brand/30 text-brand'
+                : 'bg-surface border-border-subtle text-ink hover:bg-surface-muted'
             }`}
           >
             <SlidersHorizontal className="w-4 h-4" aria-hidden="true" />
             <span>Filters</span>
           </button>
-
-          <div className="hidden sm:inline-flex rounded border border-dark-outline-variant bg-dark-surface-container-low p-0.5">
-            <button
-              type="button"
-              onClick={() => setViewMode('grid')}
-              aria-label="Grid view"
-              className={`p-2 rounded ${
-                viewMode === 'grid'
-                  ? 'bg-dark-surface-container-high text-dark-on-surface'
-                  : 'text-dark-on-surface-variant'
-              }`}
-            >
-              <LayoutGrid className="w-4 h-4" aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('table')}
-              aria-label="Table view"
-              className={`p-2 rounded ${
-                viewMode === 'table'
-                  ? 'bg-dark-surface-container-high text-dark-on-surface'
-                  : 'text-dark-on-surface-variant'
-              }`}
-            >
-              <List className="w-4 h-4" aria-hidden="true" />
-            </button>
-          </div>
         </div>
       </div>
 
-      {/* Collapsible Optional Filters (Condition & Price Range) */}
+      {/* Collapsible Condition & Price Filters */}
       {filtersOpen && (
-        <div className="p-gutter-md rounded-lg bg-dark-surface-container-low border border-dark-outline-variant grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+        <div className="p-4 rounded-panel bg-surface border border-border-subtle shadow-card grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
           <div className="flex flex-col gap-1">
-            <label htmlFor="filter-condition" className="font-mono text-xs text-dark-on-surface-variant">
-              CONDITION
+            <label htmlFor="filter-condition" className="text-xs font-semibold text-ink-secondary">
+              Condition
             </label>
             <select
               id="filter-condition"
@@ -231,7 +202,7 @@ export function BrowsePage() {
                 setCondition(e.target.value as ListingCondition | '');
                 setPage(1);
               }}
-              className="min-h-[40px] rounded bg-dark-surface-container border border-dark-outline-variant px-3 text-sm text-dark-on-surface"
+              className="px-3 py-2 rounded-control bg-surface-soft border border-border-subtle text-sm text-ink"
             >
               <option value="">Any condition</option>
               {CONDITIONS.map((c) => (
@@ -242,8 +213,8 @@ export function BrowsePage() {
             </select>
           </div>
           <div className="flex flex-col gap-1">
-            <label htmlFor="filter-min" className="font-mono text-xs text-dark-on-surface-variant">
-              MIN PRICE (₹)
+            <label htmlFor="filter-min" className="text-xs font-semibold text-ink-secondary">
+              Min Price (₹)
             </label>
             <input
               id="filter-min"
@@ -255,12 +226,12 @@ export function BrowsePage() {
                 setPage(1);
               }}
               placeholder="0"
-              className="min-h-[40px] rounded bg-dark-surface-container border border-dark-outline-variant px-3 text-sm text-dark-on-surface tabular-nums"
+              className="px-3 py-2 rounded-control bg-surface-soft border border-border-subtle text-sm text-ink tabular-nums"
             />
           </div>
           <div className="flex flex-col gap-1">
-            <label htmlFor="filter-max" className="font-mono text-xs text-dark-on-surface-variant">
-              MAX PRICE (₹)
+            <label htmlFor="filter-max" className="text-xs font-semibold text-ink-secondary">
+              Max Price (₹)
             </label>
             <input
               id="filter-max"
@@ -271,21 +242,21 @@ export function BrowsePage() {
                 setMaxPrice(e.target.value);
                 setPage(1);
               }}
-              placeholder="10000"
-              className="min-h-[40px] rounded bg-dark-surface-container border border-dark-outline-variant px-3 text-sm text-dark-on-surface tabular-nums"
+              placeholder="5000+"
+              className="px-3 py-2 rounded-control bg-surface-soft border border-border-subtle text-sm text-ink tabular-nums"
             />
           </div>
           <button
             type="button"
             onClick={clearFilters}
-            className="min-h-[40px] px-3 rounded bg-dark-surface-container-high border border-dark-outline-variant text-sm text-dark-on-surface hover:border-accent"
+            className="py-2 px-3 rounded-control bg-surface-muted border border-border-subtle text-sm font-semibold text-ink hover:bg-brand-tint/50"
           >
             Reset all
           </button>
         </div>
       )}
 
-      {/* 8 Category Filter Chips */}
+      {/* Category Pills */}
       <div
         role="group"
         aria-label="Category filters"
@@ -294,10 +265,10 @@ export function BrowsePage() {
         <button
           type="button"
           onClick={() => selectCategory('')}
-          className={`shrink-0 px-3.5 min-h-[38px] rounded-full text-sm font-medium transition-colors duration-state-change ${
+          className={`shrink-0 px-4 py-2 rounded-full text-xs font-bold transition-colors ${
             !activeSlug
-              ? 'bg-dark-inverse-surface text-dark-inverse-on-surface'
-              : 'bg-dark-surface-container-low border border-dark-outline-variant text-dark-on-surface-variant hover:text-dark-on-surface'
+              ? 'bg-brand text-white'
+              : 'bg-surface border border-border-subtle text-ink-body hover:bg-surface-muted'
           }`}
         >
           All Categories
@@ -307,10 +278,10 @@ export function BrowsePage() {
             key={cat.id}
             type="button"
             onClick={() => selectCategory(cat.slug)}
-            className={`shrink-0 px-3.5 min-h-[38px] rounded-full text-sm font-medium transition-colors duration-state-change ${
+            className={`shrink-0 px-4 py-2 rounded-full text-xs font-bold transition-colors ${
               activeSlug === cat.slug
-                ? 'bg-dark-inverse-surface text-dark-inverse-on-surface'
-                : 'bg-dark-surface-container-low border border-dark-outline-variant text-dark-on-surface-variant hover:text-dark-on-surface'
+                ? 'bg-brand text-white'
+                : 'bg-surface border border-border-subtle text-ink-body hover:bg-surface-muted'
             }`}
           >
             {cat.name}
@@ -319,98 +290,47 @@ export function BrowsePage() {
       </div>
 
       {/* Results Area */}
-      {isLoading ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-gutter-lg">
-          {Array.from({ length: 6 }).map((_, idx) => (
+      {isError ? (
+        <div
+          role="alert"
+          className="p-6 rounded-panel bg-status-sold-bg border border-status-sold-text/20 text-sm text-status-sold-text font-medium"
+        >
+          Failed to load listings: {(error as Error)?.message || 'Server error'}
+        </div>
+      ) : isLoading ? (
+        <div className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-4 gap-4">
+          {Array.from({ length: 8 }).map((_, idx) => (
             <div
               key={idx}
-              className="h-72 rounded-lg bg-dark-surface-container-low border border-dark-outline-variant animate-pulse"
+              className="h-64 rounded-card bg-surface border border-border-subtle animate-pulse"
             />
           ))}
         </div>
       ) : items.length === 0 ? (
-        <div className="p-12 rounded-lg bg-dark-surface-container-low border border-dark-outline-variant text-center flex flex-col items-center gap-4">
-          <h2 className="font-headline text-xl font-semibold text-dark-on-surface">
-            No items found
-          </h2>
-          <p className="text-sm text-dark-on-surface-variant max-w-md">
+        <div className="p-12 rounded-panel bg-surface border border-border-subtle shadow-card text-center flex flex-col items-center gap-4">
+          <h2 className="text-xl font-bold text-ink">No items found</h2>
+          <p className="text-sm text-ink-secondary max-w-md">
             Try clearing your search or category filters, or be the first student to list one.
           </p>
           <div className="flex flex-wrap items-center justify-center gap-3">
             <button
               type="button"
               onClick={clearFilters}
-              className="px-4 min-h-[44px] rounded bg-dark-surface-container-high border border-dark-outline-variant text-sm font-medium text-dark-on-surface"
+              className="px-4 py-2.5 rounded-control bg-surface border border-border-subtle text-sm font-bold text-ink hover:bg-surface-muted"
             >
               Clear filters
             </button>
             <Link
               to="/sell"
-              className="inline-flex items-center gap-1.5 px-4 min-h-[44px] rounded bg-dark-primary-container text-dark-on-primary-container text-sm font-medium"
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-control bg-brand text-white text-sm font-bold hover:bg-brand-hover"
             >
               <Plus className="w-4 h-4" aria-hidden="true" />
               <span>Create a listing</span>
             </Link>
           </div>
         </div>
-      ) : viewMode === 'table' ? (
-        <div className="rounded-lg bg-dark-surface-container-lowest border border-dark-outline-variant overflow-x-auto">
-          <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="border-b border-dark-outline-variant text-dark-on-surface-variant font-mono text-xs">
-                <th scope="col" className="py-3 px-4">ITEM & SELLER</th>
-                <th scope="col" className="py-3 px-4">CATEGORY</th>
-                <th scope="col" className="py-3 px-4">CONDITION</th>
-                <th scope="col" className="py-3 px-4">POSTED</th>
-                <th scope="col" className="py-3 px-4 text-right">PRICE</th>
-                <th scope="col" className="py-3 px-4 text-right">ACTION</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-dark-outline-variant">
-              {items.map((item) => (
-                <tr
-                  key={item.id}
-                  className="hover:bg-dark-surface-container-low transition-colors duration-state-change"
-                >
-                  <td className="py-3 px-4">
-                    <Link to={`/listings/${item.id}`} className="flex flex-col">
-                      <span className="font-medium text-sm text-dark-on-surface hover:text-dark-primary">
-                        {item.title}
-                      </span>
-                      <span className="text-xs text-dark-on-surface-variant">
-                        {item.seller_name} • {item.seller_academic_year}
-                      </span>
-                    </Link>
-                  </td>
-                  <td className="py-3 px-4">
-                    <span className="px-2 py-0.5 rounded bg-dark-surface-container-high text-dark-primary font-mono text-xs">
-                      {item.category_name}
-                    </span>
-                  </td>
-                  <td className={`py-3 px-4 font-mono text-xs ${conditionToneClass(item.condition)}`}>
-                    {conditionLabel(item.condition)}
-                  </td>
-                  <td className="py-3 px-4 font-mono text-xs text-dark-on-surface-variant">
-                    {formatRelativeTime(item.created_at)}
-                  </td>
-                  <td className="py-3 px-4 text-right font-mono text-sm font-semibold tabular-nums">
-                    {formatInr(item.price_inr)}
-                  </td>
-                  <td className="py-3 px-4 text-right">
-                    <Link
-                      to={`/listings/${item.id}`}
-                      className="inline-flex items-center px-3 py-1.5 rounded bg-dark-surface-container-high border border-dark-outline-variant text-xs font-mono hover:border-accent"
-                    >
-                      Open
-                    </Link>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-gutter-lg">
+        <div className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-4 gap-4">
           {items.map((item) => (
             <ListingCard
               key={item.id}
@@ -422,25 +342,25 @@ export function BrowsePage() {
         </div>
       )}
 
-      {/* Pagination (24 per page) */}
+      {/* Pagination */}
       {totalPages > 1 && (
         <div className="flex items-center justify-center gap-3 pt-4">
           <button
             type="button"
             disabled={page <= 1}
             onClick={() => setPage((p) => Math.max(1, p - 1))}
-            className="px-4 min-h-[40px] rounded bg-dark-surface-container-low border border-dark-outline-variant text-sm disabled:opacity-40"
+            className="px-4 py-2 rounded-control bg-surface border border-border-subtle text-sm font-semibold text-ink disabled:opacity-40"
           >
             Previous
           </button>
-          <span className="font-mono text-xs text-dark-on-surface-variant tabular-nums">
+          <span className="text-xs font-semibold text-ink-secondary tabular-nums">
             Page {page} of {totalPages}
           </span>
           <button
             type="button"
             disabled={page >= totalPages}
             onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-            className="px-4 min-h-[40px] rounded bg-dark-surface-container-low border border-dark-outline-variant text-sm disabled:opacity-40"
+            className="px-4 py-2 rounded-control bg-surface border border-border-subtle text-sm font-semibold text-ink disabled:opacity-40"
           >
             Next
           </button>

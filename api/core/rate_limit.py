@@ -12,8 +12,22 @@ async def enforce_rate_limit(
     error_message: str,
 ) -> None:
     allowed = await db.fetch_val(
-        "SELECT public.check_and_increment_rate_limit(%s, %s, %s) AS allowed",
-        (key, max_requests, window_seconds),
+        """
+        INSERT INTO public.rate_limits (key, count, window_start)
+        VALUES (%s, 1, now())
+        ON CONFLICT (key) DO UPDATE
+        SET
+          count = CASE
+            WHEN public.rate_limits.window_start + (%s * interval '1 second') <= now() THEN 1
+            ELSE public.rate_limits.count + 1
+          END,
+          window_start = CASE
+            WHEN public.rate_limits.window_start + (%s * interval '1 second') <= now() THEN now()
+            ELSE public.rate_limits.window_start
+          END
+        RETURNING (count <= %s) AS allowed
+        """,
+        (key, window_seconds, window_seconds, max_requests),
     )
     if not allowed:
         raise HTTPException(

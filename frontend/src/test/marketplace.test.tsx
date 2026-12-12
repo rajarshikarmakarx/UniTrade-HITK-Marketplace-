@@ -46,9 +46,7 @@ describe('UniTrade Heritage Campus Marketplace', () => {
 
     // Landing page renders publicly with live listings
     await waitFor(() => {
-      expect(
-        screen.getByText(/The campus marketplace built for students, by students\./i)
-      ).toBeInTheDocument();
+      expect(screen.getByText(/Keep it in the loop\./i)).toBeInTheDocument();
       expect(screen.getByText(/Omega Mini Drafter \+ A2 Drawing Sheet Tube/i)).toBeInTheDocument();
     });
 
@@ -66,7 +64,7 @@ describe('UniTrade Heritage Campus Marketplace', () => {
     fireEvent.click(screen.getByRole('button', { name: /Log in to Buy & Chat Seller/i }));
 
     await waitFor(() => {
-      expect(screen.getByText(/Sign in with your college ID/i)).toBeInTheDocument();
+      expect(screen.getByText(/Welcome back!/i)).toBeInTheDocument();
     });
   });
 
@@ -135,10 +133,10 @@ describe('UniTrade Heritage Campus Marketplace', () => {
       expect(screen.getByText(/Omega Mini Drafter/i)).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getAllByRole('link', { name: /Inbox/i })[0]);
+    fireEvent.click(screen.getAllByRole('link', { name: /Messages/i })[0]);
 
     await waitFor(() => {
-      expect(screen.getByRole('heading', { name: /Inbox/i })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: /Messages/i })).toBeInTheDocument();
       expect(screen.getAllByText(/Rohan Kulkarni/i).length).toBeGreaterThan(0);
     });
   });
@@ -155,6 +153,23 @@ describe('UniTrade Heritage Campus Marketplace', () => {
       expect(screen.getByText(/Campus Admin Dashboard/i)).toBeInTheDocument();
       expect(screen.getByText(/OPEN REPORTS/i)).toBeInTheDocument();
       expect(screen.getByRole('heading', { name: /Reports Queue/i })).toBeInTheDocument();
+    });
+  });
+
+  it('supports Test Buyer dev preset on /login to message a seller without OTP', async () => {
+    renderAppAt('/login?redirect=%2Flistings%2Flist-1');
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /Test Buyer/i })).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Test Buyer/i }));
+    expect(screen.getByLabelText(/Dev Email/i)).toHaveValue('test.buyer@heritageit.edu.in');
+
+    fireEvent.click(screen.getByRole('button', { name: /Dev Sign In/i }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /Message Seller/i })).toBeInTheDocument();
     });
   });
 });

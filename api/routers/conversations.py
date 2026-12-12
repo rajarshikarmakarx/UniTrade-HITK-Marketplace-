@@ -147,6 +147,11 @@ async def get_or_create_conversation(
         """,
         (payload.listing_id, user.id, listing["seller_id"]),
     )
+    if row:
+        await ws_manager.send_to_users(
+            [str(row["buyer_id"]), str(row["seller_id"])],
+            {"type": "conversation.updated", "conversation_id": str(row["id"])},
+        )
     return {"conversation": row, "created": True}
 
 
@@ -247,6 +252,22 @@ async def send_message(
     )
     assert msg is not None
 
+    read_col = (
+        "buyer_last_read_at"
+        if str(convo["buyer_id"]) == user.id
+        else "seller_last_read_at"
+    )
+    await db.execute(
+        f"""
+        UPDATE public.conversations
+        SET last_message_at = %s,
+            last_message_preview = %s,
+            {read_col} = %s
+        WHERE id = %s
+        """,
+        (msg["created_at"], payload.body[:120], msg["created_at"], conversation_id),
+    )
+
     # Push real-time message notification via WebSocket to both participants
     await ws_manager.send_to_users(
         [str(convo["buyer_id"]), str(convo["seller_id"])],
@@ -303,8 +324,9 @@ async def inbox_websocket(
     await ws_manager.connect(user_id, websocket)
     try:
         while True:
-            # Keep socket alive; ignore client pings
-            await websocket.receive_text()
+            text = await websocket.receive_text()
+            if text == "ping":
+                await websocket.send_json({"type": "pong"})
     except WebSocketDisconnect:
         ws_manager.disconnect(user_id, websocket)
     except Exception:
