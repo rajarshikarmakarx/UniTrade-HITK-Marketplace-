@@ -8,17 +8,26 @@
   }
 
   body {
-    background-color: #FAF4F2;
-    color: #23191A;
+    background-color: #FAF9F4;
+    color: #202235;
     font-family: "Plus Jakarta Sans", Inter, system-ui, sans-serif;
   }
 
   :focus-visible {
-    outline: 2px solid #731420;
+    outline: 2px solid #202235;
     outline-offset: 2px;
   }
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }

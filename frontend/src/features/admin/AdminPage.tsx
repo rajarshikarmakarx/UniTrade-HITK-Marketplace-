@@ -116,15 +116,15 @@ export function AdminPage() {
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col gap-6">
+    <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col gap-6">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <span className="text-xs font-bold text-brand uppercase tracking-wider inline-flex items-center gap-1.5">
+          <span className="text-xs font-bold text-sage-text uppercase tracking-wider inline-flex items-center gap-1.5">
             <Shield className="w-3.5 h-3.5" aria-hidden="true" />
             Moderation &amp; Safety Console
           </span>
-          <h1 className="text-[28px] font-bold text-ink tracking-tight mt-1">
+          <h1 className="text-[28px] font-bold text-navy tracking-tight mt-1">
             Campus Admin Dashboard
           </h1>
         </div>
@@ -141,8 +141,8 @@ export function AdminPage() {
               to={nav.to}
               className={`px-4 py-2 rounded-full text-xs font-semibold transition-colors ${
                 activeSection === nav.key
-                  ? 'bg-brand text-white'
-                  : 'bg-surface border border-border-subtle text-ink-body hover:border-brand/40'
+                  ? 'bg-navy text-white'
+                  : 'bg-surface border border-border-subtle text-ink-body hover:bg-surface-soft'
               }`}
             >
               {nav.label}
@@ -151,23 +151,23 @@ export function AdminPage() {
         </nav>
       </div>
 
-      {/* Overview Stats Cards (ADM-1) */}
+      {/* Overview Stats Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="p-5 rounded-card bg-surface border border-border-subtle shadow-card">
           <span className="text-xs font-medium text-ink-secondary">Total Users</span>
-          <p className="text-2xl font-extrabold text-ink mt-1 tabular-nums">
+          <p className="text-2xl font-extrabold text-navy mt-1 tabular-nums">
             {stats?.total_users ?? '—'}
           </p>
         </div>
         <div className="p-5 rounded-card bg-surface border border-border-subtle shadow-card">
           <span className="text-xs font-medium text-ink-secondary">Active Listings</span>
-          <p className="text-2xl font-extrabold text-status-available-text mt-1 tabular-nums">
+          <p className="text-2xl font-extrabold text-sage-text mt-1 tabular-nums">
             {stats?.active_listings ?? '—'}
           </p>
         </div>
         <div className="p-5 rounded-card bg-surface border border-border-subtle shadow-card">
-          <span className="text-xs font-medium text-ink-secondary">Open Reports</span>
-          <p className="text-2xl font-extrabold text-brand mt-1 tabular-nums">
+          <span className="text-xs font-medium text-ink-secondary uppercase">Open Reports</span>
+          <p className="text-2xl font-extrabold text-navy mt-1 tabular-nums">
             {stats?.open_reports ?? '—'}
           </p>
         </div>
@@ -183,14 +183,14 @@ export function AdminPage() {
       {(activeSection === 'reports' || activeSection === 'overview') && (
         <section className="p-6 rounded-panel bg-surface border border-border-subtle shadow-card flex flex-col gap-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-lg font-bold text-ink">Reports Queue</h2>
+            <h2 className="text-lg font-bold text-navy">Reports Queue</h2>
             <select
               aria-label="Filter reports by status"
               value={reportFilter}
               onChange={(e) =>
                 setReportFilter(e.target.value as 'open' | 'resolved' | 'dismissed' | '')
               }
-              className="h-9 rounded-control bg-surface border border-border-subtle px-3 text-xs font-medium text-ink focus:border-brand focus:outline-none"
+              className="h-9 rounded-control bg-surface border border-border-subtle px-3 text-xs font-medium text-navy focus:border-navy focus:outline-none"
             >
               <option value="open">Open</option>
               <option value="resolved">Resolved</option>
@@ -210,7 +210,7 @@ export function AdminPage() {
                 >
                   <div className="flex flex-col gap-1">
                     <div className="flex flex-wrap items-center gap-2 text-xs">
-                      <span className="px-2.5 py-0.5 rounded-full bg-brand-tint text-brand font-semibold uppercase text-[11px]">
+                      <span className="px-2.5 py-0.5 rounded-full bg-sage text-sage-text font-semibold uppercase text-[11px]">
                         {rep.target_type}
                       </span>
                       <span className="font-semibold text-status-sold-text">{rep.reason}</span>
@@ -218,7 +218,7 @@ export function AdminPage() {
                         • {rep.status.toUpperCase()} • {formatRelativeTime(rep.created_at)}
                       </span>
                     </div>
-                    <p className="text-sm text-ink">{rep.notes || 'No extra notes provided.'}</p>
+                    <p className="text-sm text-navy">{rep.notes || 'No extra notes provided.'}</p>
                     <p className="text-xs text-ink-secondary">
                       Reporter: {rep.reporter?.full_name || rep.reporter_id} • Target ID:{' '}
                       <span className="font-mono">{rep.target_id}</span>
@@ -230,7 +230,7 @@ export function AdminPage() {
                       <button
                         type="button"
                         onClick={() => void inspectConversation(rep)}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-control bg-surface border border-border-subtle text-xs font-medium text-ink-body hover:border-brand/40"
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-control bg-surface border border-border-subtle text-xs font-medium text-ink-body hover:bg-surface-muted"
                       >
                         <Eye className="w-3.5 h-3.5" />
                         <span>View Chat</span>
@@ -288,7 +288,7 @@ export function AdminPage() {
                               action: 'none',
                             });
                           }}
-                          className="px-3 py-1.5 rounded-control bg-brand hover:bg-brand-hover text-white text-xs font-semibold"
+                          className="px-3 py-1.5 rounded-control bg-accent hover:bg-accent-hover text-navy text-xs font-semibold"
                         >
                           Resolve
                         </button>
@@ -302,7 +302,7 @@ export function AdminPage() {
                               action: 'none',
                             })
                           }
-                          className="px-3 py-1.5 rounded-control bg-surface border border-border-subtle text-xs font-medium text-ink-body hover:border-brand/40"
+                          className="px-3 py-1.5 rounded-control bg-surface border border-border-subtle text-xs font-medium text-ink-body hover:bg-surface-muted"
                         >
                           Dismiss
                         </button>
@@ -320,13 +320,13 @@ export function AdminPage() {
       {activeSection === 'listings' && (
         <section className="p-6 rounded-panel bg-surface border border-border-subtle shadow-card flex flex-col gap-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-lg font-bold text-ink">All Listings</h2>
+            <h2 className="text-lg font-bold text-navy">All Listings</h2>
             <input
               type="search"
               value={listingQuery}
               onChange={(e) => setListingQuery(e.target.value)}
               placeholder="Search listing title..."
-              className="h-9 rounded-control bg-surface border border-border-subtle px-3 text-sm text-ink placeholder:text-ink-muted focus:border-brand focus:outline-none"
+              className="h-9 rounded-control bg-surface border border-border-subtle px-3 text-sm text-navy placeholder:text-ink-muted focus:border-navy focus:outline-none"
             />
           </div>
 
@@ -345,18 +345,18 @@ export function AdminPage() {
                 {listings.map((item) => (
                   <tr key={item.id}>
                     <td className="py-3 px-3 font-medium">
-                      <Link to={`/listings/${item.id}`} className="text-ink hover:text-brand">
+                      <Link to={`/listings/${item.id}`} className="text-navy hover:underline">
                         {item.title}
                       </Link>
                     </td>
-                    <td className="py-3 px-3 font-bold text-brand tabular-nums">
+                    <td className="py-3 px-3 font-bold text-navy tabular-nums">
                       {formatInr(item.price_inr)}
                     </td>
                     <td className="py-3 px-3 text-xs">
                       <span
                         className={`px-2 py-0.5 rounded-full font-semibold ${
                           item.status === 'available'
-                            ? 'bg-status-available-bg text-status-available-text'
+                            ? 'bg-sage text-sage-text'
                             : 'bg-status-sold-bg text-status-sold-text'
                         }`}
                       >
@@ -394,13 +394,13 @@ export function AdminPage() {
       {activeSection === 'users' && (
         <section className="p-6 rounded-panel bg-surface border border-border-subtle shadow-card flex flex-col gap-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-lg font-bold text-ink">Student Accounts</h2>
+            <h2 className="text-lg font-bold text-navy">Student Accounts</h2>
             <input
               type="search"
               value={userQuery}
               onChange={(e) => setUserQuery(e.target.value)}
               placeholder="Search student name..."
-              className="h-9 rounded-control bg-surface border border-border-subtle px-3 text-sm text-ink placeholder:text-ink-muted focus:border-brand focus:outline-none"
+              className="h-9 rounded-control bg-surface border border-border-subtle px-3 text-sm text-navy placeholder:text-ink-muted focus:border-navy focus:outline-none"
             />
           </div>
 
@@ -417,7 +417,7 @@ export function AdminPage() {
               <tbody className="divide-y divide-border-subtle">
                 {users.map((u) => (
                   <tr key={u.id}>
-                    <td className="py-3 px-3 font-semibold text-ink">
+                    <td className="py-3 px-3 font-semibold text-navy">
                       {u.full_name} {u.is_admin ? '(Admin)' : ''}
                     </td>
                     <td className="py-3 px-3 text-xs text-ink-secondary">
@@ -427,7 +427,7 @@ export function AdminPage() {
                       <span
                         className={`px-2 py-0.5 rounded-full font-semibold ${
                           u.status === 'active'
-                            ? 'bg-status-available-bg text-status-available-text'
+                            ? 'bg-sage text-sage-text'
                             : 'bg-status-sold-bg text-status-sold-text'
                         }`}
                       >
@@ -457,7 +457,7 @@ export function AdminPage() {
                               reinstateMut.mutate({ id: u.id, reason: reason.trim() });
                             }
                           }}
-                          className="px-3 py-1 rounded-control bg-brand-tint text-brand text-xs font-semibold"
+                          className="px-3 py-1 rounded-control bg-sage text-sage-text text-xs font-semibold"
                         >
                           Reinstate
                         </button>
@@ -474,7 +474,7 @@ export function AdminPage() {
       {/* Immutable Audit Log */}
       {activeSection === 'overview' && (
         <section className="p-6 rounded-panel bg-surface border border-border-subtle shadow-card flex flex-col gap-3">
-          <h2 className="text-lg font-bold text-ink">Immutable Admin Audit Log</h2>
+          <h2 className="text-lg font-bold text-navy">Immutable Admin Audit Log</h2>
           {auditLogs.length === 0 ? (
             <p className="text-sm text-ink-secondary">No moderation actions recorded yet.</p>
           ) : (
@@ -485,8 +485,8 @@ export function AdminPage() {
                   className="py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs"
                 >
                   <div>
-                    <span className="font-mono font-semibold text-brand mr-2">{log.action}</span>
-                    <span className="text-ink">
+                    <span className="font-mono font-semibold text-navy mr-2">{log.action}</span>
+                    <span className="text-ink-body">
                       {log.target_type}:{log.target_id}
                     </span>
                     {log.reason && <span className="text-ink-secondary ml-2">— {log.reason}</span>}
@@ -499,18 +499,18 @@ export function AdminPage() {
         </section>
       )}
 
-      {/* Audit-Logged Reported Chat Modal (ADM-8) */}
+      {/* Audit-Logged Reported Chat Modal */}
       {chatInspect && (
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 bg-ink/40 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-navy/45 backdrop-blur-xs flex items-center justify-center p-4"
         >
           <div className="w-full max-w-lg rounded-panel bg-surface border border-border-subtle shadow-card-hover p-6 flex flex-col gap-4 max-h-[80vh]">
             <div className="flex items-center justify-between">
               <div>
-                <h3 className="text-lg font-bold text-ink">Reported Conversation Transcript</h3>
-                <p className="text-xs font-medium text-brand mt-0.5">
+                <h3 className="text-lg font-bold text-navy">Reported Conversation Transcript</h3>
+                <p className="text-xs font-medium text-sage-text mt-0.5">
                   Access audit-logged for Report #{chatInspect.report.id}
                 </p>
               </div>
@@ -518,7 +518,7 @@ export function AdminPage() {
                 type="button"
                 onClick={() => setChatInspect(null)}
                 aria-label="Close transcript"
-                className="w-8 h-8 rounded-full bg-surface-muted text-ink-body hover:bg-brand-tint flex items-center justify-center"
+                className="w-8 h-8 rounded-full bg-surface-muted text-ink-body hover:bg-sage flex items-center justify-center"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -532,10 +532,10 @@ export function AdminPage() {
                     key={m.id}
                     className="p-3 rounded-control bg-surface border border-border-subtle text-xs"
                   >
-                    <span className="font-semibold text-brand block">
+                    <span className="font-semibold text-navy block">
                       Sender: {m.sender_id} • {formatRelativeTime(m.created_at)}
                     </span>
-                    <p className="text-ink mt-1">{m.body}</p>
+                    <p className="text-ink-body mt-1">{m.body}</p>
                   </div>
                 ))
               )}

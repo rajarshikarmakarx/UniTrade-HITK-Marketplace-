@@ -27,6 +27,7 @@ describe('UniTrade Heritage Campus Marketplace', () => {
   beforeEach(() => {
     localStorage.clear();
     resetDemoState();
+    Element.prototype.scrollIntoView = () => {};
   });
 
   it('formats INR currency using Indian grouping', () => {
@@ -44,23 +45,20 @@ describe('UniTrade Heritage Campus Marketplace', () => {
   it('lets unauthenticated visitors browse landing page and item details, then gates buying behind login', async () => {
     renderAppAt('/');
 
-    // Landing page renders publicly with live listings
     await waitFor(() => {
-      expect(screen.getByText(/Keep it in the Trade\./i)).toBeInTheDocument();
-      expect(screen.getByText(/Omega Mini Drafter \+ A2 Drawing Sheet Tube/i)).toBeInTheDocument();
+      expect(screen.getByText(/Better campus deals\./i)).toBeInTheDocument();
+      expect(screen.getByText(/Engineering Drawing Kit/i)).toBeInTheDocument();
     });
 
-    // Click into item detail while logged out
-    fireEvent.click(screen.getByText(/Omega Mini Drafter \+ A2 Drawing Sheet Tube/i));
+    fireEvent.click(screen.getByText(/Engineering Drawing Kit/i));
 
     await waitFor(() => {
-      expect(screen.getByText(/Rohan Kulkarni/i)).toBeInTheDocument();
+      expect(screen.getByText(/Aarav Mehta/i)).toBeInTheDocument();
       expect(
         screen.getByRole('button', { name: /Log in to Buy & Chat Seller/i })
       ).toBeInTheDocument();
     });
 
-    // Clicking Buy & Chat redirects to /login
     fireEvent.click(screen.getByRole('button', { name: /Log in to Buy & Chat Seller/i }));
 
     await waitFor(() => {
@@ -99,24 +97,23 @@ describe('UniTrade Heritage Campus Marketplace', () => {
     fireEvent.click(screen.getByRole('button', { name: /Verify & Enter Marketplace/i }));
 
     await waitFor(() => {
-      expect(screen.getByText(/Rohan Kulkarni/i)).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: /Message Seller/i })).toBeInTheDocument();
+      expect(screen.getByText(/Aarav Mehta/i)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Message Aarav/i })).toBeInTheDocument();
     });
 
-    // Privacy check: no personal @ email address displayed on seller card
-    expect(screen.queryByText(/rohan\..*@/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/aarav\..*@/i)).not.toBeInTheDocument();
   });
 
-  it('searches /browse, shows empty state, opens Inbox, and opens Admin console', async () => {
+  it('searches /browse, shows empty state, opens Inbox, and shows Create Listing view', async () => {
     resetDemoState();
-    const seeded = JSON.parse(localStorage.getItem('unitrade_demo_state_v1')!);
+    const seeded = JSON.parse(localStorage.getItem('unitrade_demo_state_v2')!);
     seeded.currentUserId = 'demo-student-1';
-    localStorage.setItem('unitrade_demo_state_v1', JSON.stringify(seeded));
+    localStorage.setItem('unitrade_demo_state_v2', JSON.stringify(seeded));
 
     renderAppAt('/browse');
 
     await waitFor(() => {
-      expect(screen.getByText(/Browse campus gear/i)).toBeInTheDocument();
+      expect(screen.getByText(/Fresh on campus/i)).toBeInTheDocument();
     });
 
     fireEvent.change(screen.getByLabelText(/Search listings/i), {
@@ -130,28 +127,36 @@ describe('UniTrade Heritage Campus Marketplace', () => {
     fireEvent.click(screen.getByRole('button', { name: /Clear filters/i }));
 
     await waitFor(() => {
-      expect(screen.getByText(/Omega Mini Drafter/i)).toBeInTheDocument();
+      expect(screen.getByText(/Engineering Drawing Kit/i)).toBeInTheDocument();
     });
 
     fireEvent.click(screen.getAllByRole('link', { name: /Messages/i })[0]);
 
     await waitFor(() => {
       expect(screen.getByRole('heading', { name: /Messages/i })).toBeInTheDocument();
-      expect(screen.getAllByText(/Rohan Kulkarni/i).length).toBeGreaterThan(0);
+      expect(screen.getAllByText(/Aarav Mehta/i).length).toBeGreaterThan(0);
+      expect(screen.getByText(/Meetup agreed/i)).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getAllByRole('link', { name: /List an item/i })[0]);
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: /List an item/i })).toBeInTheDocument();
+      expect(screen.getByText(/From listing to handoff/i)).toBeInTheDocument();
     });
   });
 
   it('allows admin user to open moderation console and inspect stats', async () => {
     resetDemoState();
-    const seeded = JSON.parse(localStorage.getItem('unitrade_demo_state_v1')!);
+    const seeded = JSON.parse(localStorage.getItem('unitrade_demo_state_v2')!);
     seeded.currentUserId = 'demo-student-1';
-    localStorage.setItem('unitrade_demo_state_v1', JSON.stringify(seeded));
+    localStorage.setItem('unitrade_demo_state_v2', JSON.stringify(seeded));
 
     renderAppAt('/admin');
 
     await waitFor(() => {
       expect(screen.getByText(/Campus Admin Dashboard/i)).toBeInTheDocument();
-      expect(screen.getByText(/OPEN REPORTS/i)).toBeInTheDocument();
+      expect(screen.getByText(/Open Reports/i)).toBeInTheDocument();
       expect(screen.getByRole('heading', { name: /Reports Queue/i })).toBeInTheDocument();
     });
   });
@@ -169,7 +174,7 @@ describe('UniTrade Heritage Campus Marketplace', () => {
     fireEvent.click(screen.getByRole('button', { name: /Dev Sign In/i }));
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /Message Seller/i })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Message Aarav/i })).toBeInTheDocument();
     });
   });
 });

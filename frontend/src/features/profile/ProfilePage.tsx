@@ -56,17 +56,17 @@ export function ProfilePage() {
   return (
     <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col gap-6">
       <div>
-        <span className="text-xs font-bold text-brand uppercase tracking-wider">
+        <span className="text-xs font-bold text-sage-text uppercase tracking-wider">
           Account &amp; Privacy
         </span>
-        <h1 className="text-[28px] font-bold text-ink tracking-tight mt-1">
+        <h1 className="text-[28px] font-bold text-navy tracking-tight mt-1">
           Profile &amp; Settings
         </h1>
       </div>
 
       <section className="p-6 sm:p-8 rounded-panel bg-surface border border-border-subtle shadow-card flex flex-col gap-6">
         <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-border-subtle">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-status-available-bg text-status-available-text text-xs font-semibold">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-sage text-sage-text text-xs font-semibold">
             <ShieldCheck className="w-4 h-4" aria-hidden="true" />
             <span>Verified Enrolled Student</span>
           </div>
@@ -77,7 +77,7 @@ export function ProfilePage() {
 
         <form onSubmit={handleSave} className="flex flex-col gap-4">
           <div className="flex flex-col gap-1.5">
-            <label htmlFor="prof-name" className="text-sm font-semibold text-ink">
+            <label htmlFor="prof-name" className="text-xs font-semibold text-navy">
               Full Name
             </label>
             <input
@@ -88,20 +88,20 @@ export function ProfilePage() {
               maxLength={80}
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
-              className="h-11 rounded-control bg-surface border border-border-subtle px-3.5 text-sm text-ink focus:border-brand focus:outline-none"
+              className="h-11 rounded-control bg-surface border border-border-subtle px-3.5 text-sm text-navy focus:border-navy focus:outline-none"
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="flex flex-col gap-1.5">
-              <label htmlFor="prof-dept" className="text-sm font-semibold text-ink">
+              <label htmlFor="prof-dept" className="text-xs font-semibold text-navy">
                 Department
               </label>
               <select
                 id="prof-dept"
                 value={department}
                 onChange={(e) => setDepartment(e.target.value)}
-                className="h-11 rounded-control bg-surface border border-border-subtle px-3.5 text-sm text-ink focus:border-brand focus:outline-none"
+                className="h-11 rounded-control bg-surface border border-border-subtle px-3.5 text-sm text-navy focus:border-navy focus:outline-none"
               >
                 {DEPARTMENTS.map((d) => (
                   <option key={d} value={d}>
@@ -112,14 +112,14 @@ export function ProfilePage() {
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <label htmlFor="prof-year" className="text-sm font-semibold text-ink">
+              <label htmlFor="prof-year" className="text-xs font-semibold text-navy">
                 Academic Year
               </label>
               <select
                 id="prof-year"
                 value={academicYear}
                 onChange={(e) => setAcademicYear(e.target.value as AcademicYear)}
-                className="h-11 rounded-control bg-surface border border-border-subtle px-3.5 text-sm text-ink focus:border-brand focus:outline-none"
+                className="h-11 rounded-control bg-surface border border-border-subtle px-3.5 text-sm text-navy focus:border-navy focus:outline-none"
               >
                 {ACADEMIC_YEARS.map((y) => (
                   <option key={y} value={y}>
@@ -135,7 +135,7 @@ export function ProfilePage() {
           </p>
 
           {message && (
-            <p className="text-sm font-medium text-status-available-text">{message}</p>
+            <p className="text-sm font-medium text-sage-text">{message}</p>
           )}
           {error && <p className="text-sm font-medium text-status-sold-text">{error}</p>}
 
@@ -143,14 +143,14 @@ export function ProfilePage() {
             <button
               type="submit"
               disabled={saving}
-              className="px-5 h-11 rounded-control bg-brand hover:bg-brand-hover text-white text-sm font-semibold transition-colors disabled:opacity-50"
+              className="px-5 h-11 rounded-control bg-accent hover:bg-accent-hover text-navy text-sm font-semibold transition-colors disabled:opacity-50"
             >
               {saving ? 'Saving...' : 'Save Changes'}
             </button>
             <button
               type="button"
               onClick={() => void logout().then(() => navigate('/login'))}
-              className="inline-flex items-center gap-1.5 px-4 h-11 rounded-control bg-surface border border-border-subtle hover:border-brand/40 text-sm font-medium text-ink-body transition-colors"
+              className="inline-flex items-center gap-1.5 px-4 h-11 rounded-control bg-surface border border-border-subtle hover:bg-surface-soft text-sm font-medium text-ink-body transition-colors"
             >
               <LogOut className="w-4 h-4" aria-hidden="true" />
               <span>Log out</span>

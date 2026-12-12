@@ -1,7 +1,22 @@
-import { useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Plus, Search, SlidersHorizontal } from 'lucide-react';
+import {
+  Armchair,
+  Bike,
+  BookOpen,
+  Cpu,
+  FlaskConical,
+  LayoutGrid,
+  MapPin,
+  Package,
+  PencilRuler,
+  Plus,
+  Search,
+  ShieldCheck,
+  ShoppingBag,
+  SlidersHorizontal,
+} from 'lucide-react';
 import { useAuth } from '../../app/AuthContext';
 import { ListingCard } from '../../components/ListingCard';
 import {
@@ -11,6 +26,28 @@ import {
   toggleSaveListing,
 } from '../../lib/marketplaceApi';
 import { CONDITIONS, type ListingCondition } from '../../types/domain';
+
+const CATEGORY_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
+  'hostel-essentials': ShoppingBag,
+  'engineering-drawing-kits': PencilRuler,
+  'lab-essentials': FlaskConical,
+  'books-academic-materials': BookOpen,
+  electronics: Cpu,
+  furniture: Armchair,
+  cycles: Bike,
+  miscellaneous: Package,
+};
+
+const SHORT_CATEGORY_LABELS: Record<string, string> = {
+  'engineering-drawing-kits': 'Engineering kits',
+  electronics: 'Electronics',
+  'books-academic-materials': 'Books',
+  'hostel-essentials': 'Campus essentials',
+  'lab-essentials': 'Lab essentials',
+  furniture: 'Furniture',
+  cycles: 'Cycles',
+  miscellaneous: 'Misc',
+};
 
 export function BrowsePage() {
   const { profile } = useAuth();
@@ -44,7 +81,7 @@ export function BrowsePage() {
     const t = setTimeout(() => {
       setDebouncedQuery(queryInput);
       setPage(1);
-    }, 220);
+    }, 200);
     return () => clearTimeout(t);
   }, [queryInput]);
 
@@ -127,37 +164,151 @@ export function BrowsePage() {
     saveMutation.mutate({ id: listingId, isSaved });
   };
 
-  return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col gap-6">
-      {/* Page Header & Search Controls */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-        <div className="flex flex-col gap-1">
-          <span className="inline-flex self-start px-2.5 py-0.5 rounded-full bg-brand-tint text-brand text-xs font-bold">
-            {total} {total === 1 ? 'item' : 'items'} available
-          </span>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-ink">
-            {activeSlug
-              ? categories.find((c) => c.slug === activeSlug)?.name || 'Category'
-              : 'Browse campus gear'}
-          </h1>
-        </div>
+  const handleHeroSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    setDebouncedQuery(queryInput);
+    setPage(1);
+  };
 
-        <div className="flex flex-wrap items-center gap-2.5 w-full md:w-auto">
-          <div className="relative w-full sm:flex-1 sm:min-w-[220px] md:w-64">
-            <Search
-              className="w-4 h-4 text-ink-muted absolute left-3.5 top-1/2 -translate-y-1/2"
-              aria-hidden="true"
-            />
+  return (
+    <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-7 flex flex-col gap-5 sm:gap-6">
+      {/* Dark Navy Hero Banner */}
+      <section className="relative rounded-[20px] sm:rounded-hero bg-navy overflow-hidden grid grid-cols-1 lg:grid-cols-12 items-stretch shadow-card">
+        {/* Mobile-only decorative geometric accent in top-right (matches UniTrade · Browse-mobile.png) */}
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 130 110"
+          fill="none"
+          className="lg:hidden pointer-events-none select-none absolute top-0 right-0 w-28 h-24 sm:w-36 sm:h-28"
+        >
+          <circle cx="88" cy="22" r="24" fill="#9FBF58" fillOpacity="0.88" />
+          <circle cx="118" cy="48" r="9" fill="#E39A79" fillOpacity="0.82" />
+          <polygon
+            points="44,58 118,22 104,70"
+            fill="#DEF38E"
+            fillOpacity="0.16"
+            stroke="#DEF38E"
+            strokeOpacity="0.7"
+            strokeWidth="1.6"
+          />
+          <circle
+            cx="87"
+            cy="47"
+            r="14"
+            fill="#202235"
+            fillOpacity="0.75"
+            stroke="#2B2E45"
+            strokeWidth="2.5"
+          />
+        </svg>
+
+        <div className="relative z-10 lg:col-span-6 p-5 sm:p-8 lg:py-11 lg:px-11 flex flex-col justify-center gap-3.5 sm:gap-4">
+          <span className="inline-flex items-center gap-1.5 self-start px-3 py-1 rounded-full bg-navy-hover text-[10px] sm:text-[11px] font-bold tracking-[0.06em] uppercase text-[#D6D8E4]">
+            <MapPin className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#9FB368]" aria-hidden="true" />
+            <span>Campus Marketplace</span>
+          </span>
+
+          <h1 className="text-[28px] sm:text-[38px] lg:text-[46px] font-bold text-white leading-[1.08] tracking-[-0.025em] max-w-[260px] sm:max-w-none">
+            Good finds.
+            <br />
+            Better campus deals.
+          </h1>
+
+          <p className="text-[13px] sm:text-[15px] text-[#B8BAC8] leading-snug sm:leading-relaxed max-w-[340px] sm:max-w-none">
+            Buy and sell with students at your college. Chat here, then meet on campus to trade.
+          </p>
+
+          <form
+            onSubmit={handleHeroSearch}
+            className="mt-1 sm:mt-2 bg-surface rounded-[12px] p-1.5 flex items-center gap-1.5 sm:gap-2 max-w-[440px] shadow-sm"
+          >
+            <Search className="w-4 h-4 text-ink-muted ml-2 sm:ml-2.5 shrink-0" aria-hidden="true" />
             <input
               type="search"
               value={queryInput}
               onChange={(e) => setQueryInput(e.target.value)}
-              placeholder="Search drafter, kettle, cycle..."
+              placeholder="Search for kits, calculators, books..."
               aria-label="Search listings"
-              className="w-full min-h-[44px] pl-10 pr-4 py-2 rounded-full bg-surface border border-border-subtle text-sm text-ink placeholder:text-ink-muted focus:border-brand focus:outline-none"
+              className="flex-1 min-w-0 h-9 bg-transparent text-[13px] text-navy placeholder:text-ink-muted focus:outline-none"
             />
-          </div>
+            <button
+              type="submit"
+              className="px-3.5 sm:px-4 h-9 rounded-[8px] bg-accent hover:bg-accent-hover text-navy text-[12px] sm:text-[13px] font-semibold shrink-0 transition-colors"
+            >
+              Search
+            </button>
+          </form>
+        </div>
 
+        {/* Desktop-only right product flat-lay artwork */}
+        <div className="hidden lg:flex lg:col-span-6 relative bg-navy-deep min-h-[300px] items-center justify-end overflow-hidden">
+          <img
+            src="/hero-campus-kit.png"
+            alt="Campus drafting kit, grid notebook, scientific calculator, and set square"
+            className="w-full h-full object-cover object-center"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 left-0 w-14 bg-gradient-to-r from-navy to-transparent"
+          />
+        </div>
+      </section>
+
+      {/* Category Filter Pills */}
+      <div
+        role="group"
+        aria-label="Category filters"
+        className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5 -mx-4 px-4 sm:mx-0 sm:px-0"
+      >
+        <button
+          type="button"
+          onClick={() => selectCategory('')}
+          className={`shrink-0 inline-flex items-center gap-1.5 sm:gap-2 px-3.5 sm:px-4 py-2 rounded-full text-[12px] sm:text-[13px] font-medium transition-colors ${
+            !activeSlug
+              ? 'bg-navy text-white'
+              : 'bg-surface border border-border-subtle text-navy hover:bg-surface-soft'
+          }`}
+        >
+          <LayoutGrid className="w-3.5 h-3.5" aria-hidden="true" />
+          <span>All items</span>
+        </button>
+
+        {categories.map((cat) => {
+          const IconComp = CATEGORY_ICONS[cat.slug] || Package;
+          const label = SHORT_CATEGORY_LABELS[cat.slug] || cat.name;
+          const isActive = activeSlug === cat.slug;
+          return (
+            <button
+              key={cat.id}
+              type="button"
+              onClick={() => selectCategory(cat.slug)}
+              className={`shrink-0 inline-flex items-center gap-1.5 sm:gap-2 px-3.5 sm:px-4 py-2 rounded-full text-[12px] sm:text-[13px] font-medium transition-colors ${
+                isActive
+                  ? 'bg-navy text-white'
+                  : 'bg-surface border border-border-subtle text-navy hover:bg-surface-soft'
+              }`}
+            >
+              <IconComp className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>{label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Section Title & Sort / Filter Row (side-by-side on mobile too) */}
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="text-[20px] sm:text-[26px] font-bold text-navy tracking-tight leading-tight">
+            {activeSlug
+              ? categories.find((c) => c.slug === activeSlug)?.name || 'Category'
+              : 'Fresh on campus'}
+          </h2>
+          <p className="text-[12px] sm:text-[13px] text-ink-secondary mt-0.5 leading-snug">
+            {total} {total === 1 ? 'recent listing' : 'recent listings'} from fellow students
+          </p>
+        </div>
+
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <select
             aria-label="Sort listings"
             value={sort}
@@ -165,9 +316,9 @@ export function BrowsePage() {
               setSort(e.target.value as 'newest' | 'price_asc' | 'price_desc');
               setPage(1);
             }}
-            className="flex-1 sm:flex-initial min-h-[44px] px-3.5 py-2 rounded-control bg-surface border border-border-subtle text-sm font-semibold text-ink focus:border-brand focus:outline-none"
+            className="h-9 px-2.5 sm:px-3 rounded-control bg-surface border border-border-subtle text-[12px] sm:text-[13px] font-medium text-navy focus:border-navy focus:outline-none cursor-pointer"
           >
-            <option value="newest">Sort by: Newest</option>
+            <option value="newest">Newest first</option>
             <option value="price_asc">Price: Low to High</option>
             <option value="price_desc">Price: High to Low</option>
           </select>
@@ -176,21 +327,22 @@ export function BrowsePage() {
             type="button"
             onClick={() => setFiltersOpen((v) => !v)}
             aria-expanded={filtersOpen}
-            className={`min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-control border text-sm font-semibold transition-colors ${
+            aria-label="Toggle filters"
+            className={`h-9 inline-flex items-center gap-1.5 px-2.5 sm:px-3 rounded-control border text-[12px] sm:text-[13px] font-medium transition-colors ${
               filtersOpen || condition || minPrice || maxPrice
-                ? 'bg-brand-tint border-brand/30 text-brand'
-                : 'bg-surface border-border-subtle text-ink hover:bg-surface-muted'
+                ? 'bg-sage border-sage-border text-sage-text'
+                : 'bg-surface border-border-subtle text-navy hover:bg-surface-soft'
             }`}
           >
-            <SlidersHorizontal className="w-4 h-4" aria-hidden="true" />
-            <span>Filters</span>
+            <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
+            <span className="hidden sm:inline">Filters</span>
           </button>
         </div>
       </div>
 
       {/* Collapsible Condition & Price Filters */}
       {filtersOpen && (
-        <div className="p-4 rounded-panel bg-surface border border-border-subtle shadow-card grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+        <div className="p-4 rounded-card bg-surface border border-border-subtle shadow-card grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
           <div className="flex flex-col gap-1">
             <label htmlFor="filter-condition" className="text-xs font-semibold text-ink-secondary">
               Condition
@@ -202,7 +354,7 @@ export function BrowsePage() {
                 setCondition(e.target.value as ListingCondition | '');
                 setPage(1);
               }}
-              className="px-3 py-2 rounded-control bg-surface-soft border border-border-subtle text-sm text-ink"
+              className="px-3 py-2 rounded-control bg-surface-soft border border-border-subtle text-sm text-navy"
             >
               <option value="">Any condition</option>
               {CONDITIONS.map((c) => (
@@ -226,7 +378,7 @@ export function BrowsePage() {
                 setPage(1);
               }}
               placeholder="0"
-              className="px-3 py-2 rounded-control bg-surface-soft border border-border-subtle text-sm text-ink tabular-nums"
+              className="px-3 py-2 rounded-control bg-surface-soft border border-border-subtle text-sm text-navy tabular-nums"
             />
           </div>
           <div className="flex flex-col gap-1">
@@ -243,53 +395,20 @@ export function BrowsePage() {
                 setPage(1);
               }}
               placeholder="5000+"
-              className="px-3 py-2 rounded-control bg-surface-soft border border-border-subtle text-sm text-ink tabular-nums"
+              className="px-3 py-2 rounded-control bg-surface-soft border border-border-subtle text-sm text-navy tabular-nums"
             />
           </div>
           <button
             type="button"
             onClick={clearFilters}
-            className="py-2 px-3 rounded-control bg-surface-muted border border-border-subtle text-sm font-semibold text-ink hover:bg-brand-tint/50"
+            className="py-2 px-3 rounded-control bg-surface-muted border border-border-subtle text-sm font-semibold text-navy hover:bg-sage"
           >
             Reset all
           </button>
         </div>
       )}
 
-      {/* Category Pills */}
-      <div
-        role="group"
-        aria-label="Category filters"
-        className="flex items-center gap-2 overflow-x-auto pb-1"
-      >
-        <button
-          type="button"
-          onClick={() => selectCategory('')}
-          className={`shrink-0 px-4 py-2 rounded-full text-xs font-bold transition-colors ${
-            !activeSlug
-              ? 'bg-brand text-white'
-              : 'bg-surface border border-border-subtle text-ink-body hover:bg-surface-muted'
-          }`}
-        >
-          All Categories
-        </button>
-        {categories.map((cat) => (
-          <button
-            key={cat.id}
-            type="button"
-            onClick={() => selectCategory(cat.slug)}
-            className={`shrink-0 px-4 py-2 rounded-full text-xs font-bold transition-colors ${
-              activeSlug === cat.slug
-                ? 'bg-brand text-white'
-                : 'bg-surface border border-border-subtle text-ink-body hover:bg-surface-muted'
-            }`}
-          >
-            {cat.name}
-          </button>
-        ))}
-      </div>
-
-      {/* Results Area */}
+      {/* Results Area (2 columns on mobile, 4 columns on desktop) */}
       {isError ? (
         <div
           role="alert"
@@ -298,17 +417,17 @@ export function BrowsePage() {
           Failed to load listings: {(error as Error)?.message || 'Server error'}
         </div>
       ) : isLoading ? (
-        <div className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5">
           {Array.from({ length: 8 }).map((_, idx) => (
             <div
               key={idx}
-              className="h-64 rounded-card bg-surface border border-border-subtle animate-pulse"
+              className="h-52 sm:h-64 rounded-[14px] sm:rounded-card bg-surface border border-border-subtle animate-pulse"
             />
           ))}
         </div>
       ) : items.length === 0 ? (
-        <div className="p-12 rounded-panel bg-surface border border-border-subtle shadow-card text-center flex flex-col items-center gap-4">
-          <h2 className="text-xl font-bold text-ink">No items found</h2>
+        <div className="p-10 sm:p-12 rounded-panel bg-surface border border-border-subtle shadow-card text-center flex flex-col items-center gap-4">
+          <h3 className="text-xl font-bold text-navy">No items found</h3>
           <p className="text-sm text-ink-secondary max-w-md">
             Try clearing your search or category filters, or be the first student to list one.
           </p>
@@ -316,21 +435,21 @@ export function BrowsePage() {
             <button
               type="button"
               onClick={clearFilters}
-              className="px-4 py-2.5 rounded-control bg-surface border border-border-subtle text-sm font-bold text-ink hover:bg-surface-muted"
+              className="px-4 py-2.5 rounded-control bg-surface border border-border-subtle text-sm font-semibold text-navy hover:bg-surface-soft"
             >
               Clear filters
             </button>
             <Link
-              to="/sell"
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-control bg-brand text-white text-sm font-bold hover:bg-brand-hover"
+              to={profile ? '/sell' : '/login?redirect=/sell'}
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-control bg-accent hover:bg-accent-hover text-navy text-sm font-semibold"
             >
               <Plus className="w-4 h-4" aria-hidden="true" />
-              <span>Create a listing</span>
+              <span>List an item</span>
             </Link>
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5">
           {items.map((item) => (
             <ListingCard
               key={item.id}
@@ -344,12 +463,12 @@ export function BrowsePage() {
 
       {/* Pagination */}
       {totalPages > 1 && (
-        <div className="flex items-center justify-center gap-3 pt-4">
+        <div className="flex items-center justify-center gap-3 pt-2">
           <button
             type="button"
             disabled={page <= 1}
             onClick={() => setPage((p) => Math.max(1, p - 1))}
-            className="px-4 py-2 rounded-control bg-surface border border-border-subtle text-sm font-semibold text-ink disabled:opacity-40"
+            className="px-4 py-2 rounded-control bg-surface border border-border-subtle text-sm font-semibold text-navy disabled:opacity-40"
           >
             Previous
           </button>
@@ -360,12 +479,18 @@ export function BrowsePage() {
             type="button"
             disabled={page >= totalPages}
             onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-            className="px-4 py-2 rounded-control bg-surface border border-border-subtle text-sm font-semibold text-ink disabled:opacity-40"
+            className="px-4 py-2 rounded-control bg-surface border border-border-subtle text-sm font-semibold text-navy disabled:opacity-40"
           >
             Next
           </button>
         </div>
       )}
+
+      {/* Safety Callout Strip */}
+      <div className="rounded-[12px] bg-sage/75 border border-sage-border px-4 py-3 flex items-center gap-2.5 text-[12px] sm:text-[13px] text-sage-text">
+        <ShieldCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
+        <span>Meet in a public spot on campus and check the item before you pay.</span>
+      </div>
     </div>
   );
 }

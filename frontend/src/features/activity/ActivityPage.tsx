@@ -8,7 +8,7 @@ import {
   Edit3,
   Heart,
   LayoutDashboard,
-  MessageSquare,
+  MessageCircle,
   Package,
   Plus,
   RotateCcw,
@@ -66,7 +66,6 @@ export function ActivityPage() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['my-listings'] });
       void queryClient.invalidateQueries({ queryKey: ['listings'] });
-      void queryClient.invalidateQueries({ queryKey: ['landing-preview-listings'] });
     },
   });
 
@@ -75,7 +74,6 @@ export function ActivityPage() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['my-listings'] });
       void queryClient.invalidateQueries({ queryKey: ['listings'] });
-      void queryClient.invalidateQueries({ queryKey: ['landing-preview-listings'] });
     },
   });
 
@@ -95,14 +93,14 @@ export function ActivityPage() {
   const railItems: Array<{ id: RailView; label: string; icon: typeof LayoutDashboard }> = [
     { id: 'overview', label: 'My Activity', icon: LayoutDashboard },
     { id: 'listings', label: 'My Listings', icon: Package },
-    { id: 'conversations', label: 'My Conversations', icon: MessageSquare },
+    { id: 'conversations', label: 'My Conversations', icon: MessageCircle },
     { id: 'saved', label: 'Saved Listings', icon: Bookmark },
   ];
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+    <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Navigation Rail (horizontal scrollable pills on mobile/tablet, vertical rail on desktop) */}
+        {/* Navigation Rail */}
         <aside className="lg:col-span-3 rounded-panel bg-surface border border-border-subtle shadow-card p-2 sm:p-3 flex flex-row lg:flex-col gap-1.5 overflow-x-auto lg:overflow-visible">
           {railItems.map((item) => {
             const Icon = item.icon;
@@ -114,8 +112,8 @@ export function ActivityPage() {
                 onClick={() => setView(item.id)}
                 className={`shrink-0 whitespace-nowrap flex items-center gap-2.5 lg:gap-3 px-3.5 lg:px-4 py-2.5 lg:py-3 rounded-control text-xs sm:text-sm font-semibold transition-colors text-left ${
                   active
-                    ? 'bg-brand text-white'
-                    : 'text-ink-body hover:bg-surface-soft hover:text-ink'
+                    ? 'bg-navy text-white'
+                    : 'text-ink-body hover:bg-surface-soft hover:text-navy'
                 }`}
               >
                 <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -128,7 +126,7 @@ export function ActivityPage() {
 
           <Link
             to="/profile"
-            className="shrink-0 whitespace-nowrap flex items-center gap-2.5 lg:gap-3 px-3.5 lg:px-4 py-2.5 lg:py-3 rounded-control text-xs sm:text-sm font-semibold text-ink-body hover:bg-surface-soft hover:text-ink transition-colors"
+            className="shrink-0 whitespace-nowrap flex items-center gap-2.5 lg:gap-3 px-3.5 lg:px-4 py-2.5 lg:py-3 rounded-control text-xs sm:text-sm font-semibold text-ink-body hover:bg-surface-soft hover:text-navy transition-colors"
           >
             <Settings className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>Profile Settings</span>
@@ -140,7 +138,7 @@ export function ActivityPage() {
           {/* Header + User Chip */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <h1 className="text-[28px] font-bold text-ink tracking-tight">My Activity</h1>
+              <h1 className="text-[28px] font-bold text-navy tracking-tight">My Activity</h1>
               <p className="text-sm text-ink-secondary">
                 Track your campus listings, conversations, and saved items.
               </p>
@@ -148,12 +146,12 @@ export function ActivityPage() {
 
             {profile && (
               <div className="inline-flex items-center gap-3 px-4 py-2.5 rounded-panel bg-surface border border-border-subtle shadow-card self-start">
-                <div className="w-9 h-9 rounded-full bg-brand text-white flex items-center justify-center text-xs font-bold shrink-0">
+                <div className="w-9 h-9 rounded-full bg-navy text-accent flex items-center justify-center text-xs font-bold shrink-0">
                   {getInitials(profile.full_name)}
                 </div>
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold text-ink truncate">{profile.full_name}</p>
-                  <p className="text-xs text-ink-muted truncate">
+                  <p className="text-sm font-semibold text-navy truncate">{profile.full_name}</p>
+                  <p className="text-xs text-ink-secondary truncate">
                     {profile.academic_year} • {profile.department}
                   </p>
                 </div>
@@ -167,14 +165,14 @@ export function ActivityPage() {
               {unreadNotifs.map((n) => (
                 <div
                   key={n.id}
-                  className="p-4 rounded-card bg-surface border border-brand/30 shadow-card flex items-start justify-between gap-3"
+                  className="p-4 rounded-card bg-surface border border-sage-border shadow-card flex items-start justify-between gap-3"
                 >
                   <div className="flex items-start gap-3">
-                    <div className="w-8 h-8 rounded-full bg-brand-tint text-brand flex items-center justify-center shrink-0">
+                    <div className="w-8 h-8 rounded-full bg-sage text-sage-text flex items-center justify-center shrink-0">
                       <Bell className="w-4 h-4" aria-hidden="true" />
                     </div>
                     <div>
-                      <p className="text-sm font-semibold text-ink">{n.title}</p>
+                      <p className="text-sm font-semibold text-navy">{n.title}</p>
                       <p className="text-xs text-ink-secondary mt-0.5">{n.body}</p>
                     </div>
                   </div>
@@ -185,7 +183,7 @@ export function ActivityPage() {
                         queryClient.invalidateQueries({ queryKey: ['notifications'] })
                       )
                     }
-                    className="text-xs font-semibold text-brand hover:underline shrink-0"
+                    className="text-xs font-semibold text-navy hover:underline shrink-0"
                   >
                     Dismiss
                   </button>
@@ -201,11 +199,11 @@ export function ActivityPage() {
               onClick={() => setView('listings')}
               className="p-5 rounded-card bg-surface border border-border-subtle shadow-card hover:shadow-card-hover transition-shadow flex items-center gap-4 text-left"
             >
-              <div className="w-12 h-12 rounded-full bg-brand-tint text-brand flex items-center justify-center shrink-0">
+              <div className="w-12 h-12 rounded-full bg-sage text-sage-text flex items-center justify-center shrink-0">
                 <Package className="w-5 h-5" aria-hidden="true" />
               </div>
               <div>
-                <p className="text-2xl font-extrabold text-ink tabular-nums">{myListings.length}</p>
+                <p className="text-2xl font-extrabold text-navy tabular-nums">{myListings.length}</p>
                 <p className="text-xs font-medium text-ink-secondary">
                   My Listings ({activeItems.length} active • {soldItems.length} sold)
                 </p>
@@ -217,11 +215,11 @@ export function ActivityPage() {
               onClick={() => setView('conversations')}
               className="p-5 rounded-card bg-surface border border-border-subtle shadow-card hover:shadow-card-hover transition-shadow flex items-center gap-4 text-left"
             >
-              <div className="w-12 h-12 rounded-full bg-brand-tint text-brand flex items-center justify-center shrink-0">
-                <MessageSquare className="w-5 h-5" aria-hidden="true" />
+              <div className="w-12 h-12 rounded-full bg-sage text-sage-text flex items-center justify-center shrink-0">
+                <MessageCircle className="w-5 h-5" aria-hidden="true" />
               </div>
               <div>
-                <p className="text-2xl font-extrabold text-ink tabular-nums">
+                <p className="text-2xl font-extrabold text-navy tabular-nums">
                   {conversations.length}
                 </p>
                 <p className="text-xs font-medium text-ink-secondary">
@@ -235,11 +233,11 @@ export function ActivityPage() {
               onClick={() => setView('saved')}
               className="p-5 rounded-card bg-surface border border-border-subtle shadow-card hover:shadow-card-hover transition-shadow flex items-center gap-4 text-left"
             >
-              <div className="w-12 h-12 rounded-full bg-brand-tint text-brand flex items-center justify-center shrink-0">
+              <div className="w-12 h-12 rounded-full bg-sage text-sage-text flex items-center justify-center shrink-0">
                 <Bookmark className="w-5 h-5" aria-hidden="true" />
               </div>
               <div>
-                <p className="text-2xl font-extrabold text-ink tabular-nums">
+                <p className="text-2xl font-extrabold text-navy tabular-nums">
                   {savedListings.length}
                 </p>
                 <p className="text-xs font-medium text-ink-secondary">Saved Items</p>
@@ -252,15 +250,15 @@ export function ActivityPage() {
             <section className="rounded-panel bg-surface border border-border-subtle shadow-card p-5 sm:p-6 flex flex-col gap-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
-                  <h2 className="text-lg font-bold text-ink">My Listings</h2>
+                  <h2 className="text-lg font-bold text-navy">My Listings</h2>
                   <div className="inline-flex rounded-full bg-surface-muted p-1">
                     <button
                       type="button"
                       onClick={() => setListingSubTab('available')}
                       className={`px-3 py-1 rounded-full text-xs font-semibold transition-colors ${
                         listingSubTab === 'available'
-                          ? 'bg-brand text-white'
-                          : 'text-ink-secondary hover:text-ink'
+                          ? 'bg-navy text-white'
+                          : 'text-ink-secondary hover:text-navy'
                       }`}
                     >
                       Active ({activeItems.length})
@@ -270,8 +268,8 @@ export function ActivityPage() {
                       onClick={() => setListingSubTab('sold')}
                       className={`px-3 py-1 rounded-full text-xs font-semibold transition-colors ${
                         listingSubTab === 'sold'
-                          ? 'bg-brand text-white'
-                          : 'text-ink-secondary hover:text-ink'
+                          ? 'bg-navy text-white'
+                          : 'text-ink-secondary hover:text-navy'
                       }`}
                     >
                       Sold ({soldItems.length})
@@ -281,10 +279,10 @@ export function ActivityPage() {
 
                 <Link
                   to="/sell"
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-control bg-brand hover:bg-brand-hover text-white text-xs font-semibold transition-colors"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-control bg-accent hover:bg-accent-hover text-navy text-xs font-semibold transition-colors"
                 >
                   <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>New Listing</span>
+                  <span>List an item</span>
                 </Link>
               </div>
 
@@ -313,14 +311,14 @@ export function ActivityPage() {
                           <div className="flex items-center gap-2">
                             <Link
                               to={`/listings/${item.id}`}
-                              className="text-sm font-semibold text-ink hover:text-brand truncate"
+                              className="text-sm font-semibold text-navy hover:underline truncate"
                             >
                               {item.title}
                             </Link>
                             <span
                               className={`px-2 py-0.5 rounded-full text-[11px] font-semibold shrink-0 ${
                                 item.status === 'available'
-                                  ? 'bg-status-available-bg text-status-available-text'
+                                  ? 'bg-sage text-sage-text'
                                   : 'bg-status-sold-bg text-status-sold-text'
                               }`}
                             >
@@ -328,7 +326,7 @@ export function ActivityPage() {
                             </span>
                           </div>
                           <div className="flex flex-wrap items-center gap-2 text-xs text-ink-secondary mt-0.5">
-                            <span className="font-bold text-brand tabular-nums">
+                            <span className="font-bold text-navy tabular-nums">
                               {formatInr(item.price_inr)}
                             </span>
                             <span>• {formatRelativeTime(item.created_at)}</span>
@@ -346,7 +344,7 @@ export function ActivityPage() {
                         <div className="flex flex-wrap items-center gap-2 shrink-0">
                           <Link
                             to={`/listings/${item.id}/edit`}
-                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-control bg-surface border border-border-subtle hover:border-brand/40 text-xs font-medium text-ink-body"
+                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-control bg-surface border border-border-subtle hover:bg-surface-soft text-xs font-medium text-ink-body"
                           >
                             <Edit3 className="w-3.5 h-3.5" />
                             <span>Edit</span>
@@ -359,7 +357,7 @@ export function ActivityPage() {
                                 status: item.status === 'available' ? 'sold' : 'available',
                               })
                             }
-                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-control bg-brand-tint text-brand hover:bg-brand-blush text-xs font-semibold transition-colors"
+                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-control bg-sage text-sage-text hover:bg-accent hover:text-navy text-xs font-semibold transition-colors"
                           >
                             {item.status === 'available' ? (
                               <>
@@ -398,8 +396,8 @@ export function ActivityPage() {
           {(view === 'overview' || view === 'conversations') && (
             <section className="rounded-panel bg-surface border border-border-subtle shadow-card p-5 sm:p-6 flex flex-col gap-4">
               <div className="flex items-center justify-between">
-                <h2 className="text-lg font-bold text-ink">Recent Conversations</h2>
-                <Link to="/inbox" className="text-xs font-semibold text-brand hover:underline">
+                <h2 className="text-lg font-bold text-navy">Recent Conversations</h2>
+                <Link to="/inbox" className="text-xs font-semibold text-navy hover:underline">
                   Open Messages →
                 </Link>
               </div>
@@ -417,13 +415,13 @@ export function ActivityPage() {
                       className="py-3.5 first:pt-1 last:pb-1 flex items-center justify-between gap-4 hover:bg-surface-soft/70 rounded-control px-2 -mx-2 transition-colors"
                     >
                       <div className="flex items-center gap-3 min-w-0">
-                        <div className="w-10 h-10 rounded-full bg-brand-tint text-brand flex items-center justify-center text-xs font-bold shrink-0">
+                        <div className="w-10 h-10 rounded-full bg-sage text-sage-text flex items-center justify-center text-xs font-bold shrink-0">
                           {getInitials(c.other_user?.full_name || 'S')}
                         </div>
                         <div className="min-w-0">
-                          <p className="text-sm font-semibold text-ink truncate">
+                          <p className="text-sm font-semibold text-navy truncate">
                             {c.other_user?.full_name || 'Student'}{' '}
-                            <span className="font-normal text-brand">
+                            <span className="font-normal text-ink-secondary">
                               — {c.listing?.title || 'Listing removed'}
                             </span>
                           </p>
@@ -434,7 +432,7 @@ export function ActivityPage() {
                       </div>
                       <div className="flex items-center gap-2.5 shrink-0">
                         {(c.unread_count || 0) > 0 && (
-                          <span className="px-2 py-0.5 rounded-full bg-brand text-white text-[11px] font-bold tabular-nums">
+                          <span className="px-2 py-0.5 rounded-full bg-navy text-accent text-[11px] font-bold tabular-nums">
                             {c.unread_count} new
                           </span>
                         )}
@@ -452,7 +450,7 @@ export function ActivityPage() {
           {/* Saved Listings Section */}
           {(view === 'overview' || view === 'saved') && (
             <section className="rounded-panel bg-surface border border-border-subtle shadow-card p-5 sm:p-6 flex flex-col gap-4">
-              <h2 className="text-lg font-bold text-ink">Saved Listings</h2>
+              <h2 className="text-lg font-bold text-navy">Saved Listings</h2>
 
               {savedListings.length === 0 ? (
                 <div className="p-8 rounded-card bg-surface-soft border border-border-subtle text-center text-sm text-ink-secondary">
@@ -467,7 +465,7 @@ export function ActivityPage() {
                     >
                       <Link to={`/listings/${item.id}`} className="min-w-0 flex-1">
                         <div className="flex items-center gap-2">
-                          <span className="text-sm font-semibold text-ink hover:text-brand truncate">
+                          <span className="text-sm font-semibold text-navy hover:underline truncate">
                             {item.title}
                           </span>
                           {item.deleted_at || item.moderation_status === 'removed' ? (
@@ -479,13 +477,13 @@ export function ActivityPage() {
                               Sold
                             </span>
                           ) : (
-                            <span className="px-2 py-0.5 rounded-full bg-status-available-bg text-status-available-text text-[11px] font-semibold">
+                            <span className="px-2 py-0.5 rounded-full bg-sage text-sage-text text-[11px] font-semibold">
                               Available
                             </span>
                           )}
                         </div>
                         <p className="text-xs text-ink-secondary mt-0.5 tabular-nums">
-                          <span className="font-bold text-brand">{formatInr(item.price_inr)}</span> •{' '}
+                          <span className="font-bold text-navy">{formatInr(item.price_inr)}</span> •{' '}
                           {item.category_name}
                         </p>
                       </Link>
@@ -493,9 +491,9 @@ export function ActivityPage() {
                         type="button"
                         onClick={() => unsaveMut.mutate(item.id)}
                         aria-label="Unsave"
-                        className="p-2 rounded-control bg-brand-tint text-brand hover:bg-brand-blush transition-colors"
+                        className="p-2 rounded-control bg-sage text-sage-text hover:bg-surface-muted transition-colors"
                       >
-                        <Heart className="w-4 h-4 fill-current" />
+                        <Heart className="w-4 h-4 fill-[#E11D48] text-[#E11D48]" />
                       </button>
                     </div>
                   ))}

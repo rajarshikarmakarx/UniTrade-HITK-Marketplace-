@@ -75,6 +75,7 @@ export interface Listing {
   seller_department: string;
   seller_academic_year: AcademicYear;
   seller_avatar_url: string | null;
+  meetup_spot?: string | null;
   cover_storage_path?: string | null;
   cover_thumb_path?: string | null;
   images?: ListingImage[];

@@ -406,6 +406,7 @@ export async function createListing(input: {
   description: string;
   price_inr: number;
   condition: ListingCondition;
+  meetup_spot?: string;
   images: Array<{ storage_path: string; thumb_path?: string | null }>;
 }): Promise<Listing> {
   if (isDemoMode) {
@@ -425,6 +426,7 @@ export async function createListing(input: {
       description: input.description.trim(),
       price_inr: input.price_inr,
       condition: input.condition,
+      meetup_spot: input.meetup_spot?.trim() || null,
       status: 'available',
       moderation_status: 'visible',
       deleted_at: null,
@@ -465,6 +467,7 @@ export async function updateListing(
     description?: string;
     price_inr?: number;
     condition?: ListingCondition;
+    meetup_spot?: string;
     images?: Array<{ storage_path: string; thumb_path?: string | null }>;
   }
 ): Promise<Listing> {

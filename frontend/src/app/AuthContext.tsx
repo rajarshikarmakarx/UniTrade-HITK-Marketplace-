@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { getStoredTokens, isDemoMode } from '../lib/authStorage';
+import { DEMO_STORAGE_KEY } from '../lib/demoStore';
 import {
   createInboxWebSocketUrl,
   getConversations,
@@ -38,7 +39,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       if (isDemoMode) {
         const res = await getMyProfile();
-        const raw = localStorage.getItem('unitrade_demo_state_v1');
+        const raw = localStorage.getItem(DEMO_STORAGE_KEY);
         const parsed = raw ? (JSON.parse(raw) as { currentUserId?: string | null }) : {};
         setHasSession(Boolean(parsed.currentUserId));
         setOnboarded(res.onboarded);

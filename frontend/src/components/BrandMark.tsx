@@ -1,4 +1,10 @@
-export function BrandMark({ size = 28 }: { size?: number }) {
+export function BrandMark({
+  size = 32,
+  variant = 'light',
+}: {
+  size?: number;
+  variant?: 'light' | 'dark';
+}) {
   return (
     <span className="inline-flex items-center gap-2.5 shrink-0">
       <svg
@@ -9,35 +15,29 @@ export function BrandMark({ size = 28 }: { size?: number }) {
         xmlns="http://www.w3.org/2000/svg"
         aria-hidden="true"
       >
-        <circle cx="18" cy="18" r="16" fill="#F4E6E7" />
+        <rect width="36" height="36" rx="10" fill="#DEF38E" />
+        {/* Top arrow pointing right */}
         <path
-          d="M11.5 18C11.5 14.41 14.41 11.5 18 11.5C20.38 11.5 22.46 12.78 23.59 14.69"
-          stroke="#7A1C24"
-          strokeWidth="2.8"
-          strokeLinecap="round"
-        />
-        <path
-          d="M24.5 18C24.5 21.59 21.59 24.5 18 24.5C15.62 24.5 13.54 23.22 12.41 21.31"
-          stroke="#7A1C24"
-          strokeWidth="2.8"
-          strokeLinecap="round"
-        />
-        <path
-          d="M21.8 14.8H24.6V12"
-          stroke="#7A1C24"
-          strokeWidth="2.4"
+          d="M11 14H24.5M24.5 14L20.5 10M24.5 14L20.5 18"
+          stroke="#202235"
+          strokeWidth="2.3"
           strokeLinecap="round"
           strokeLinejoin="round"
         />
+        {/* Bottom arrow pointing left */}
         <path
-          d="M14.2 21.2H11.4V24"
-          stroke="#7A1C24"
-          strokeWidth="2.4"
+          d="M25 22H11.5M11.5 22L15.5 18M11.5 22L15.5 26"
+          stroke="#202235"
+          strokeWidth="2.3"
           strokeLinecap="round"
           strokeLinejoin="round"
         />
       </svg>
-      <span className="text-[20px] font-extrabold tracking-tight text-brand">
+      <span
+        className={`text-[19px] font-bold tracking-tight ${
+          variant === 'dark' ? 'text-white' : 'text-navy'
+        }`}
+      >
         UniTrade
       </span>
     </span>
