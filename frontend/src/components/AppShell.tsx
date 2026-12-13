@@ -6,7 +6,6 @@ import {
   ChevronDown,
   LayoutGrid,
   LogOut,
-  MapPin,
   Menu,
   MessageCircle,
   Plus,
@@ -17,6 +16,7 @@ import {
 import { useAuth } from '../app/AuthContext';
 import { getInitials } from '../lib/format';
 import { getNotifications } from '../lib/marketplaceApi';
+import { AppFooter } from './AppFooter';
 import { BrandMark } from './BrandMark';
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -35,8 +35,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const unreadNotifs = notifications.filter((n) => !n.read_at);
 
+  const isHome = location.pathname === '/';
+
   const isBrowseActive =
-    location.pathname === '/' ||
     location.pathname.startsWith('/browse') ||
     location.pathname.startsWith('/search') ||
     location.pathname.startsWith('/category') ||
@@ -57,6 +58,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {/* Right Cluster: Browse + Messages + List an item + Account */}
           <div className="flex items-center gap-2 sm:gap-2.5">
             <nav aria-label="Primary" className="hidden md:flex items-center gap-1.5">
+              {isHome && (
+                <a
+                  href="#how-it-works"
+                  className="inline-flex items-center px-3.5 py-2 rounded-control text-[13px] font-semibold text-ink-body hover:bg-surface-soft hover:text-navy transition-colors"
+                >
+                  How it works
+                </a>
+              )}
               <Link
                 to="/browse"
                 className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-control text-[13px] font-semibold transition-colors ${
@@ -69,22 +78,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <span>Browse</span>
               </Link>
 
-              <Link
-                to={profile ? '/inbox' : '/login?redirect=/inbox'}
-                className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-control text-[13px] font-semibold transition-colors ${
-                  isMessagesActive
-                    ? 'bg-sage text-navy'
-                    : 'text-ink-body hover:bg-surface-soft hover:text-navy'
-                }`}
-              >
-                <MessageCircle className="w-4 h-4" aria-hidden="true" />
-                <span>Messages</span>
-                {profile && unreadCount > 0 && (
-                  <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-navy text-accent text-[11px] font-bold tabular-nums">
-                    {unreadCount}
-                  </span>
-                )}
-              </Link>
+              {(!isHome || profile) && (
+                <Link
+                  to={profile ? '/inbox' : '/login?redirect=/inbox'}
+                  className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-control text-[13px] font-semibold transition-colors ${
+                    isMessagesActive
+                      ? 'bg-sage text-navy'
+                      : 'text-ink-body hover:bg-surface-soft hover:text-navy'
+                  }`}
+                >
+                  <MessageCircle className="w-4 h-4" aria-hidden="true" />
+                  <span>Messages</span>
+                  {profile && unreadCount > 0 && (
+                    <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-navy text-accent text-[11px] font-bold tabular-nums">
+                      {unreadCount}
+                    </span>
+                  )}
+                </Link>
+              )}
             </nav>
 
             <Link
@@ -258,15 +269,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <main className="flex-1 pb-20 md:pb-0">{children}</main>
 
       {/* Global Dark Navy Footer */}
-      <footer className="hidden md:block bg-navy text-white mt-auto">
-        <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-5 flex items-center justify-between gap-4">
-          <BrandMark size={30} variant="dark" />
-          <p className="inline-flex items-center gap-1.5 text-[13px] text-[#C8CAD8]">
-            <MapPin className="w-3.5 h-3.5 text-accent shrink-0" aria-hidden="true" />
-            <span>Made for campus trades. Pay in person, never online.</span>
-          </p>
-        </div>
-      </footer>
+      <AppFooter className="hidden md:block mt-auto" />
 
       {/* Mobile Bottom Navigation Bar (< 768px) */}
       <nav

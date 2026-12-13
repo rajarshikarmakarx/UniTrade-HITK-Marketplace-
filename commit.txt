@@ -1,21 +1,14 @@
-feat(ui): complete UniTrade UI revamp matching reference designs
+feat(ui): add dedicated UniTrade Home landing page, AppFooter, and Lighthouse optimizations
 
-- Design System & Shell (frontend/tailwind.config.js, frontend/index.html, frontend/src/index.css, frontend/src/components/BrandMark.tsx, frontend/src/components/AppShell.tsx):
-  - Adopt warm cream (#FAF9F4), crisp white (#FFFFFF), dark navy (#202235), lime accent (#DEF38E), and sage tint (#EAF0D9 / #3B5035) palette with Plus Jakarta Sans + Inter typography and .no-scrollbar utility
-  - Replace BrandMark with lime swap-arrow square emblem and light/dark variants
-  - Rebuild AppShell with Browse, Messages (with unread badge), + List an item CTA, dark navy footer, frosted mobile bottom nav, and move unread account alert indicator into the avatar dropdown while removing the redundant navbar bell icon
-- Browse & Mobile Storefront (frontend/src/features/listings/BrowsePage.tsx, frontend/src/features/landing/LandingPage.tsx, frontend/src/components/ListingCard.tsx):
-  - Unify / and /browse with the dark navy CAMPUS MARKETPLACE hero, embedded search bar, extracted desktop product flat-lay illustration (frontend/public/hero-campus-kit.png), and compact mobile hero card with top-right geometric accent matching UniTrade · Browse-mobile.png
-  - Add horizontal category filter pills, side-by-side Fresh on campus header and sort/filter row, 2-column mobile / 4-column desktop listing grid with full-bleed photos, heart toggle, condition pills, meetup spot labels, and bottom safety strip
-- Listing Details, Create Listing & Messages (frontend/src/features/listings/ListingDetailPage.tsx, frontend/src/features/listings/SellPage.tsx, frontend/src/features/messaging/InboxPage.tsx):
-  - Redesign ListingDetailPage with Back to browse link, primary gallery + lightbox zoom, About this item card, category/time eyebrow, preferred meetup spot, seller card with lime Message CTA, and safety callout
-  - Redesign SellPage with sage-tinted dashed Add photos dropzone, Item details (title, category, condition, description, asking price, preferred meetup spot), Save as draft / Publish listing actions, and dark HOW IT WORKS (01-03) sidebar
-  - Redesign InboxPage with searchable Inbox thread list, Campus student header badge, listing context sub-bar with View listing button, sage/slate chat bubbles, [MEETUP] agreed card rendering, and lime Send composer
-- Supporting Pages, Demo Assets & Tests (frontend/src/features/*, frontend/src/components/ReportModal.tsx, frontend/src/lib/*, frontend/src/types/domain.ts, frontend/src/test/marketplace.test.tsx):
-  - Restyle LoginPage, OnboardingPage, ActivityPage, ProfilePage, AdminPage, and ReportModal to match the new design tokens
-  - Add optional meetup_spot field, extracted demo product images in frontend/public/demo/, updated demoStore seed data, and aligned Vitest suite (8/8 passing) with passing tsc --noEmit and vite build
-- Pending Unread Messages Brevo Alert (api/core/email_brevo.py, api/core/config.py, api/core/rate_limit.py, api/core/ws.py, api/routers/conversations.py, .env.example, api/tests/):
-  - Notify offline recipients via Brevo transactional email in a FastAPI background task once they accumulate >3 pending unread messages across conversations (and log full To/Subject/Body email preview to console when BREVO_API_KEY is unset and ALLOW_DEV_OTP_LOG=true)
-  - Skip email when recipient is connected via WebSocket (ws_manager.is_online) and enforce per-user cooldown via rate_limits (default 12h) to prevent repeat emails
-  - Add backend pytest coverage (10/10 passing) for threshold (>3), cooldown suppression, and online WebSocket skip
-
+- Dedicated Home Landing Page (frontend/src/features/landing/LandingPage.tsx, frontend/src/components/AppShell.tsx):
+  - Build Home storefront at / matching ui/UniTrade · Home.png with split hero ("Give good gear another semester."), campus meetup photo, 3-column sage trust strip, "From listing to handoff" steps, "Find what your classes need" category showcase, dark navy seller CTA banner, and "Before you trade" FAQ
+  - Keep /browse, /search, and /category/:slug on BrowsePage and show "How it works" link in AppShell navbar on /
+- Shared Footer (frontend/src/components/AppFooter.tsx, frontend/src/components/AppShell.tsx, frontend/src/features/auth/LoginPage.tsx, frontend/src/features/auth/OnboardingPage.tsx):
+  - Extract AppFooter with dark BrandMark, campus trade notice, and clickable "Designed & Built by Rajarshi Karmakar" lime-accented link with ArrowUpRight icon
+- Performance, Accessibility, SEO & Best Practices (frontend/src/App.tsx, frontend/index.html, frontend/tailwind.config.js, frontend/nginx.conf, frontend/public/):
+  - Add React.lazy + Suspense route code splitting in App.tsx (reducing main entry bundle to ~346 kB / 106 kB gzipped)
+  - Convert all public and demo images to WebP (1.5 MB -> 172 KB), remove legacy campus-clocktower.jpg, and add fetchPriority="high", lazy loading, and explicit width/height attributes
+  - Non-render-blocking Google Fonts stylesheet, meta description, favicon.svg, favicon.ico, robots.txt, llms.txt, ai-catalog.json, and nginx caching/security headers
+  - Darken ink.secondary (#5B5D6E) and ink.muted (#636577) in tailwind.config.js for WCAG AA contrast compliance
+- Tests & Verification (frontend/src/test/marketplace.test.tsx):
+  - Update Home-to-Browse-to-Detail navigation test; tsc --noEmit, Vitest (8/8), and vite build passing

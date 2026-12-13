@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, KeyRound, Lock, Mail, MapPin } from 'lucide-react';
 import { useAuth } from '../../app/AuthContext';
+import { AppFooter } from '../../components/AppFooter';
 import { BrandMark } from '../../components/BrandMark';
 import {
   checkEmailAndSendOtp,
@@ -140,7 +141,7 @@ export function LoginPage() {
           {/* Left Panel (45%): Dark Navy Campus Hero */}
           <div className="md:col-span-5 relative bg-navy text-white min-h-[220px] md:min-h-[460px] flex flex-col justify-between p-6 overflow-hidden">
             <img
-              src="/hero-campus-kit.png"
+              src="/hero-campus-kit.webp"
               alt="Campus drafting kit and scientific calculator"
               className="absolute inset-0 w-full h-full object-cover object-center opacity-35"
             />
@@ -382,15 +383,7 @@ export function LoginPage() {
         )}
       </main>
 
-      <footer className="bg-navy text-white">
-        <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-5 flex items-center justify-between gap-4">
-          <BrandMark size={30} variant="dark" />
-          <p className="inline-flex items-center gap-1.5 text-[13px] text-[#C8CAD8]">
-            <MapPin className="w-3.5 h-3.5 text-accent shrink-0" aria-hidden="true" />
-            <span>Made for campus trades. Pay in person, never online.</span>
-          </p>
-        </div>
-      </footer>
+      <AppFooter />
     </div>
   );
 }

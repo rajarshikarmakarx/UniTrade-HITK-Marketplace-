@@ -1,0 +1,23 @@
+{
+  "schema_version": "1.0",
+  "name": "UniTrade Campus Marketplace",
+  "description": "Peer-to-peer campus marketplace for verified college students to buy and sell gear in person.",
+  "url": "/",
+  "resources": [
+    {
+      "name": "Browse Listings",
+      "url": "/browse",
+      "description": "Search and filter active student listings."
+    },
+    {
+      "name": "Categories",
+      "url": "/api/categories",
+      "description": "JSON list of marketplace item categories."
+    },
+    {
+      "name": "Public Listings Feed",
+      "url": "/api/listings",
+      "description": "JSON search endpoint for available campus listings."
+    }
+  ]
+}

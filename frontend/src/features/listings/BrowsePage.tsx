@@ -243,8 +243,12 @@ export function BrowsePage() {
         {/* Desktop-only right product flat-lay artwork */}
         <div className="hidden lg:flex lg:col-span-6 relative bg-navy-deep min-h-[300px] items-center justify-end overflow-hidden">
           <img
-            src="/hero-campus-kit.png"
+            src="/hero-campus-kit.webp"
             alt="Campus drafting kit, grid notebook, scientific calculator, and set square"
+            width={680}
+            height={424}
+            fetchPriority="high"
+            decoding="async"
             className="w-full h-full object-cover object-center"
           />
           <div

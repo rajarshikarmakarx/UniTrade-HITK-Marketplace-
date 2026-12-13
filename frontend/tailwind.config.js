@@ -32,8 +32,8 @@ export default {
         ink: {
           DEFAULT: '#202235',
           body: '#454759',
-          secondary: '#6B6D7C',
-          muted: '#8C8E9E',
+          secondary: '#5B5D6E',
+          muted: '#636577',
         },
         border: {
           subtle: '#E6E4DC',

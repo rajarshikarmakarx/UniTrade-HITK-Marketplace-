@@ -1,0 +1,8 @@
+# UniTrade — Campus Marketplace
+
+> Peer-to-peer campus marketplace for verified students to buy and sell textbooks, calculators, engineering drawing kits, electronics, and campus essentials in person.
+
+## Key Pages
+- [Home](https://unitrade.campus/): Overview of how UniTrade works and featured campus gear categories.
+- [Browse Listings](https://unitrade.campus/browse): Search and filter active student listings by category, condition, and price.
+- [List an Item](https://unitrade.campus/sell): Post used campus gear for fellow students.

@@ -42,8 +42,15 @@ describe('UniTrade Heritage Campus Marketplace', () => {
     expect(validateImageFile(okFile)).toBeNull();
   });
 
-  it('lets unauthenticated visitors browse landing page and item details, then gates buying behind login', async () => {
+  it('lets unauthenticated visitors view home landing page, browse items, inspect details, then gates buying behind login', async () => {
     renderAppAt('/');
+
+    await waitFor(() => {
+      expect(screen.getByText(/Give good gear/i)).toBeInTheDocument();
+      expect(screen.getByText(/From listing to handoff/i)).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('link', { name: /Browse listings/i }));
 
     await waitFor(() => {
       expect(screen.getByText(/Better campus deals\./i)).toBeInTheDocument();
