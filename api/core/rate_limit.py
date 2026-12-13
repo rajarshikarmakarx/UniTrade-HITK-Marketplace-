@@ -1,7 +1,20 @@
 from __future__ import annotations
 
-from fastapi import HTTPException, status
+from fastapi import HTTPException, Request, status
 from api.core.db import Database
+
+
+def get_client_ip(request: Request) -> str:
+    """Extract the client IP behind Nginx or direct connections."""
+    real_ip = request.headers.get("x-real-ip")
+    if real_ip and real_ip.strip():
+        return real_ip.strip()
+    forwarded_for = request.headers.get("x-forwarded-for")
+    if forwarded_for:
+        first = forwarded_for.split(",", 1)[0].strip()
+        if first:
+            return first
+    return request.client.host if request.client else "unknown"
 
 
 async def check_and_increment_limit(

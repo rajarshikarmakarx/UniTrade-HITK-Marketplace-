@@ -586,7 +586,7 @@ export function demoFilterListings(
     condition?: ListingCondition | '';
     minPrice?: number;
     maxPrice?: number;
-    sort?: 'newest' | 'price_asc' | 'price_desc';
+    sort?: 'newest' | 'price_asc' | 'price_desc' | 'relevance';
     page?: number;
     pageSize?: number;
   }

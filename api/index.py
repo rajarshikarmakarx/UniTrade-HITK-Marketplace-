@@ -1,11 +1,12 @@
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 
 from api.core.config import get_settings
-from api.core.db import get_db_instance
+from api.core.db import Database, get_db, get_db_instance
+from api.core.migrations import run_migrations
 from api.routers import admin, auth, conversations, cron, listings, profile, reports
 
 settings = get_settings()
@@ -13,11 +14,15 @@ settings = get_settings()
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    if get_db in _app.dependency_overrides:
+        yield
+        return
     db = get_db_instance()
     try:
         await db.open()
+        await run_migrations(db)
     except Exception:
-        # Allow app startup even if DB isn't reachable yet (e.g., unit tests overriding get_db)
+        # Allow app startup even if DB isn't reachable yet (e.g., local tooling)
         pass
     yield
     await db.close()
@@ -41,8 +46,20 @@ app.add_middleware(
 
 
 @app.get("/api/health")
-async def health() -> dict[str, str]:
-    return {"status": "ok", "service": "unitrade-api"}
+async def health(db: Database = Depends(get_db)) -> dict[str, str]:
+    try:
+        ok = await db.fetch_val("SELECT 1")
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Database unavailable.",
+        ) from exc
+    if ok != 1:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Database healthcheck failed.",
+        )
+    return {"status": "ok", "service": "unitrade-api", "database": "ok"}
 
 
 app.include_router(auth.router, prefix="/api")

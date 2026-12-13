@@ -1,13 +1,17 @@
 from __future__ import annotations
 
+from functools import lru_cache
+import logging
 from pathlib import Path
-from typing import Protocol
+from typing import Iterable, Protocol
 import boto3
 from botocore.config import Config as BotoConfig
 from fastapi import Depends, HTTPException, status
 from starlette.concurrency import run_in_threadpool
 
 from api.core.config import Settings, get_settings
+
+logger = logging.getLogger("unitrade.storage")
 
 
 class StorageBackend(Protocol):
@@ -25,7 +29,7 @@ class LocalStorageBackend:
 
     def _safe_path(self, key: str) -> Path:
         target = (self.root / key.lstrip("/")).resolve()
-        if not str(target).startswith(str(self.root)):
+        if not target.is_relative_to(self.root):
             raise HTTPException(status_code=400, detail="Invalid media path.")
         return target
 
@@ -112,7 +116,94 @@ class R2StorageBackend:
         )
 
 
+@lru_cache(maxsize=8)
+def _get_cached_storage(
+    storage_backend: str,
+    upload_dir: str,
+    r2_account_id: str,
+    r2_access_key_id: str,
+    r2_secret_access_key: str,
+    r2_bucket_name: str,
+    r2_endpoint_url: str,
+    r2_public_base_url: str,
+) -> StorageBackend:
+    if storage_backend == "r2":
+        cfg = Settings(
+            _env_file=None,
+            storage_backend=storage_backend,
+            r2_account_id=r2_account_id,
+            r2_access_key_id=r2_access_key_id,
+            r2_secret_access_key=r2_secret_access_key,
+            r2_bucket_name=r2_bucket_name,
+            r2_endpoint_url=r2_endpoint_url,
+            r2_public_base_url=r2_public_base_url,
+        )
+        return R2StorageBackend(cfg)
+    return LocalStorageBackend(upload_dir)
+
+
 def get_storage(settings: Settings = Depends(get_settings)) -> StorageBackend:
-    if settings.storage_backend == "r2":
-        return R2StorageBackend(settings)
-    return LocalStorageBackend(settings.upload_dir)
+    return _get_cached_storage(
+        settings.storage_backend,
+        settings.upload_dir,
+        settings.r2_account_id,
+        settings.r2_access_key_id,
+        settings.r2_secret_access_key,
+        settings.r2_bucket_name,
+        settings.r2_endpoint_url,
+        settings.r2_public_base_url,
+    )
+
+
+def validate_image_magic_bytes(data: bytes, content_type: str) -> None:
+    """Verify binary signature matches the declared image MIME type."""
+    if content_type == "image/jpeg":
+        valid = data.startswith(b"\xff\xd8\xff")
+    elif content_type == "image/png":
+        valid = data.startswith(b"\x89PNG\r\n\x1a\n")
+    elif content_type == "image/webp":
+        valid = len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP"
+    else:
+        valid = False
+
+    if not valid:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Uploaded file contents do not match a valid JPEG, PNG, or WebP image.",
+        )
+
+
+def extract_storage_key(path: str, user_id: str, settings: Settings) -> str | None:
+    """Resolve an image URL/path back to its `<user_id>/<filename>` storage key."""
+    if not path:
+        return None
+    prefixes = [f"/api/media/{user_id}/", f"{user_id}/"]
+    if settings.r2_public_base_url:
+        prefixes.append(f"{settings.r2_public_base_url.rstrip('/')}/{user_id}/")
+    for prefix in prefixes:
+        if path.startswith(prefix):
+            suffix = path[len(prefix) :].lstrip("/")
+            if suffix and ".." not in suffix and "/" not in suffix:
+                return f"{user_id}/{suffix}"
+    return None
+
+
+async def delete_media_paths(
+    storage: StorageBackend,
+    paths: Iterable[str | None],
+    user_id: str,
+    settings: Settings,
+) -> None:
+    """Best-effort cleanup of orphaned image objects in storage."""
+    seen_keys: set[str] = set()
+    for p in paths:
+        if not p:
+            continue
+        key = extract_storage_key(p, user_id, settings)
+        if not key or key in seen_keys:
+            continue
+        seen_keys.add(key)
+        try:
+            await storage.delete_object(key)
+        except Exception:
+            logger.warning("Failed to delete orphaned media key %s", key, exc_info=True)

@@ -69,16 +69,8 @@ async def get_token_claims(
     return decode_access_token(token, settings)
 
 
-async def get_current_user_allow_incomplete(
-    claims: dict[str, Any] = Depends(get_token_claims),
-    db: Database = Depends(get_db),
-) -> AuthenticatedUser:
-    user_id = claims.get("sub")
-    if not user_id:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid token subject.",
-        )
+async def verify_active_user_id(user_id: str, db: Database) -> AuthenticatedUser:
+    """Load user profile and enforce existence and active account status."""
     user = await db.fetch_one(
         """
         SELECT id, full_name, department, academic_year, avatar_url,
@@ -112,6 +104,19 @@ async def get_current_user_allow_incomplete(
             },
         )
     return AuthenticatedUser(id=str(user["id"]), profile=user)
+
+
+async def get_current_user_allow_incomplete(
+    claims: dict[str, Any] = Depends(get_token_claims),
+    db: Database = Depends(get_db),
+) -> AuthenticatedUser:
+    user_id = claims.get("sub")
+    if not user_id:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid token subject.",
+        )
+    return await verify_active_user_id(str(user_id), db)
 
 
 async def get_current_active_user(

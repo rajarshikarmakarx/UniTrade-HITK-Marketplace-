@@ -8,7 +8,9 @@ from api.core.auth import (
     get_current_active_user,
     get_current_user_allow_incomplete,
 )
+from api.core.config import Settings, get_settings
 from api.core.db import Database, get_db
+from api.core.storage import StorageBackend, delete_media_paths, get_storage
 from api.schemas.models import (
     OnboardingRequest,
     ProfileUpdateRequest,
@@ -16,6 +18,14 @@ from api.schemas.models import (
 )
 
 router = APIRouter(prefix="/profile", tags=["profile"])
+
+ALLOWED_PROFILE_UPDATE_COLS = {
+    "full_name",
+    "department",
+    "academic_year",
+    "avatar_url",
+    "expected_graduation_year",
+}
 
 YEAR_REMAINING_MAP = {
     "1st Year": 4,
@@ -113,7 +123,10 @@ async def update_profile(
     user: AuthenticatedUser = Depends(get_current_active_user),
     db: Database = Depends(get_db),
 ) -> dict:
-    updates = payload.model_dump(exclude_none=True)
+    raw_updates = payload.model_dump(exclude_none=True)
+    updates = {
+        k: v for k, v in raw_updates.items() if k in ALLOWED_PROFILE_UPDATE_COLS
+    }
     if not updates:
         return {"profile": sanitize_profile(user.profile)}
     if "academic_year" in updates:
@@ -158,24 +171,54 @@ async def reverify_enrolment(
 async def delete_my_account(
     user: AuthenticatedUser = Depends(get_current_user_allow_incomplete),
     db: Database = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+    storage: StorageBackend = Depends(get_storage),
 ) -> dict:
-    await db.execute(
-        "UPDATE public.listings SET deleted_at = now(), status = 'sold' WHERE seller_id = %s AND deleted_at IS NULL",
-        (user.id,),
-    )
-    await db.execute(
-        "UPDATE public.refresh_tokens SET revoked_at = now() WHERE user_id = %s",
-        (user.id,),
-    )
-    await db.execute(
-        """
-        UPDATE public.users
-        SET full_name = 'Deleted Student',
-            avatar_url = NULL,
-            email = %s,
-            status = 'deactivated'
-        WHERE id = %s
-        """,
-        (f"deleted+{user.id}@deleted.local", user.id),
-    )
+    media_paths: list[str | None] = []
+    if user.profile.get("avatar_url"):
+        media_paths.append(user.profile.get("avatar_url"))
+
+    async with db.transaction() as tx:
+        imgs = await tx.fetch_all(
+            """
+            SELECT li.storage_path, li.thumb_path
+            FROM public.listing_images li
+            JOIN public.listings l ON l.id = li.listing_id
+            WHERE l.seller_id = %s
+            """,
+            (user.id,),
+        )
+        for img in imgs:
+            media_paths.extend([img.get("storage_path"), img.get("thumb_path")])
+
+        await tx.execute(
+            """
+            DELETE FROM public.listing_images
+            WHERE listing_id IN (SELECT id FROM public.listings WHERE seller_id = %s)
+            """,
+            (user.id,),
+        )
+        await tx.execute(
+            "UPDATE public.listings SET deleted_at = now(), status = 'sold' WHERE seller_id = %s AND deleted_at IS NULL",
+            (user.id,),
+        )
+        await tx.execute(
+            "UPDATE public.refresh_tokens SET revoked_at = now() WHERE user_id = %s",
+            (user.id,),
+        )
+        await tx.execute(
+            """
+            UPDATE public.users
+            SET full_name = 'Deleted Student',
+                avatar_url = NULL,
+                email = %s,
+                status = 'deactivated'
+            WHERE id = %s
+            """,
+            (f"deleted+{user.id}@deleted.local", user.id),
+        )
+
+    if media_paths:
+        await delete_media_paths(storage, media_paths, user.id, settings)
+
     return {"deleted": True}

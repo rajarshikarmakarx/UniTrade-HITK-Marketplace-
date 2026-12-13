@@ -17,3 +17,6 @@ frontend/dist/
 frontend/.env
 frontend/.env.local
 api/.env
+
+#commit messages
+commit.txt

@@ -1,14 +1,20 @@
-feat(ui): add dedicated UniTrade Home landing page, AppFooter, and Lighthouse optimizations
+fix(api,frontend,infra): harden auth, transactions, search, media cleanup, and deployment
 
-- Dedicated Home Landing Page (frontend/src/features/landing/LandingPage.tsx, frontend/src/components/AppShell.tsx):
-  - Build Home storefront at / matching ui/UniTrade · Home.png with split hero ("Give good gear another semester."), campus meetup photo, 3-column sage trust strip, "From listing to handoff" steps, "Find what your classes need" category showcase, dark navy seller CTA banner, and "Before you trade" FAQ
-  - Keep /browse, /search, and /category/:slug on BrowsePage and show "How it works" link in AppShell navbar on /
-- Shared Footer (frontend/src/components/AppFooter.tsx, frontend/src/components/AppShell.tsx, frontend/src/features/auth/LoginPage.tsx, frontend/src/features/auth/OnboardingPage.tsx):
-  - Extract AppFooter with dark BrandMark, campus trade notice, and clickable "Designed & Built by Rajarshi Karmakar" lime-accented link with ArrowUpRight icon
-- Performance, Accessibility, SEO & Best Practices (frontend/src/App.tsx, frontend/index.html, frontend/tailwind.config.js, frontend/nginx.conf, frontend/public/):
-  - Add React.lazy + Suspense route code splitting in App.tsx (reducing main entry bundle to ~346 kB / 106 kB gzipped)
-  - Convert all public and demo images to WebP (1.5 MB -> 172 KB), remove legacy campus-clocktower.jpg, and add fetchPriority="high", lazy loading, and explicit width/height attributes
-  - Non-render-blocking Google Fonts stylesheet, meta description, favicon.svg, favicon.ico, robots.txt, llms.txt, ai-catalog.json, and nginx caching/security headers
-  - Darken ink.secondary (#5B5D6E) and ink.muted (#636577) in tailwind.config.js for WCAG AA contrast compliance
-- Tests & Verification (frontend/src/test/marketplace.test.tsx):
-  - Update Home-to-Browse-to-Detail navigation test; tsc --noEmit, Vitest (8/8), and vite build passing
+- Search, Validation & Transactions (api/routers/listings.py, api/schemas/models.py, api/core/db.py, api/routers/profile.py, api/routers/admin.py, api/routers/reports.py):
+  - Route GET /api/listings through public.search_listings() for pg_trgm + FTS + relevance sorting (also exposed in BrowsePage.tsx and marketplaceApi.ts)
+  - Type UUID path/body parameters as uuid.UUID and check listing existence before saving in save_listing() to prevent 500 DB errors on invalid/missing IDs
+  - Add Database.transaction() and wrap multi-step writes in create_listing, update_listing, delete_listing, delete_my_account, refresh_session, and admin moderation actions
+  - Remove duplicate conversation metadata UPDATE in send_message() (handled by trg_message_insert)
+
+- Auth, WebSocket & Abuse Prevention (api/routers/auth.py, api/routers/conversations.py, api/core/auth.py, api/core/rate_limit.py, frontend/src/lib/authStorage.ts, frontend/src/lib/marketplaceApi.ts, frontend/src/app/AuthContext.tsx):
+  - Rotate refresh tokens atomically with reuse detection and deliver them via HttpOnly SameSite=Lax cookies; keep access tokens in memory only with single-flight refresh deduplication
+  - Replace ?token= WebSocket query auth with first-message {"type":"auth"} handshake, verify active user status via verify_active_user_id(), and refresh expired tokens on 4401 close
+  - Add IP-based rate limits (get_client_ip) on request-otp, verify-otp, and dev-login, plus per-user rate limits and magic-byte validation on listing image uploads
+
+- Storage, Housekeeping, Migrations & Docker (api/core/storage.py, api/routers/cron.py, api/core/migrations.py, db/migrations/0003_housekeeping_indexes.sql, api/index.py, api/Dockerfile, docker-compose.yml, frontend/nginx.conf):
+  - Cache storage backend clients via _get_cached_storage(), use Path.is_relative_to() in LocalStorageBackend._safe_path(), and delete orphaned media objects on listing update/delete and account deletion
+  - Notify sellers of expiring listings (deduplicated) and purge stale rate_limits/refresh_tokens in run_housekeeping() with hmac.compare_digest cron auth
+  - Add incremental SQL migration runner (schema_migrations), DB-checked /api/health, nginx gzip + WS timeout, and internal-only db/api ports in docker-compose.yml
+
+- Tests & Verification (api/tests/conftest.py, api/tests/test_api.py):
+  - api/.venv/bin/pytest api/tests -v (13/13 passed), tsc --noEmit, Vitest (8/8), and vite build passing

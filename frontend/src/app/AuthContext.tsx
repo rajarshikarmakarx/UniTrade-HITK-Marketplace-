@@ -7,6 +7,7 @@ import {
   getConversations,
   getMyProfile,
   signOut,
+  tryRefreshAccessToken,
 } from '../lib/marketplaceApi';
 import type { Message, Profile } from '../types/domain';
 
@@ -45,8 +46,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setOnboarded(res.onboarded);
         setProfile(res.profile);
       } else {
-        const { accessToken, refreshToken } = getStoredTokens();
-        if (!accessToken && !refreshToken) {
+        let { accessToken } = getStoredTokens();
+        if (!accessToken) {
+          accessToken = await tryRefreshAccessToken();
+        }
+        if (!accessToken) {
           setHasSession(false);
           setOnboarded(false);
           setProfile(null);
@@ -80,7 +84,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     refetchInterval: isDemoMode ? 4000 : wsConnected ? 30000 : 4000,
   });
 
-  // WebSocket listener with automatic reconnect + heartbeat for live messages
+  // WebSocket listener with first-message auth, token refresh on 4401, and reconnect
   useEffect(() => {
     if (isDemoMode || !profile?.id) {
       setWsConnected(false);
@@ -93,22 +97,31 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     let pingTimer: ReturnType<typeof setInterval> | null = null;
     let attempt = 0;
 
-    const connect = () => {
+    const connect = async (forceRefresh = false) => {
       if (closedByCleanup) return;
+      let { accessToken } = getStoredTokens();
+      if (forceRefresh || !accessToken) {
+        accessToken = await tryRefreshAccessToken();
+      }
+      if (!accessToken || closedByCleanup) {
+        if (!closedByCleanup) {
+          void refreshAuth();
+        }
+        return;
+      }
+
       const wsUrl = createInboxWebSocketUrl();
       if (!wsUrl) return;
 
       ws = new WebSocket(wsUrl);
 
       ws.onopen = () => {
-        attempt = 0;
-        setWsConnected(true);
-        void queryClient.invalidateQueries({ queryKey: ['conversations', profile.id] });
-        pingTimer = setInterval(() => {
-          if (ws?.readyState === WebSocket.OPEN) {
-            ws.send('ping');
-          }
-        }, 25000);
+        const currentToken = getStoredTokens().accessToken;
+        if (!currentToken) {
+          ws?.close(4401);
+          return;
+        }
+        ws?.send(JSON.stringify({ type: 'auth', token: currentToken }));
       };
 
       ws.onmessage = (evt) => {
@@ -118,7 +131,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             conversation_id?: string;
             message?: Message;
           };
-          if (data.type === 'message.created' && data.conversation_id) {
+          if (data.type === 'auth.ok') {
+            attempt = 0;
+            setWsConnected(true);
+            void queryClient.invalidateQueries({ queryKey: ['conversations', profile.id] });
+            if (pingTimer) clearInterval(pingTimer);
+            pingTimer = setInterval(() => {
+              if (ws?.readyState === WebSocket.OPEN) {
+                ws.send('ping');
+              }
+            }, 25000);
+          } else if (data.type === 'message.created' && data.conversation_id) {
             const incoming = data.message;
             if (incoming) {
               queryClient.setQueryData<{ messages: Message[]; hasMore: boolean }>(
@@ -142,17 +165,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
       };
 
-      ws.onclose = () => {
+      ws.onclose = (evt) => {
         setWsConnected(false);
         if (pingTimer) {
           clearInterval(pingTimer);
           pingTimer = null;
         }
-        if (!closedByCleanup) {
-          const delayMs = Math.min(10000, 1000 * Math.pow(2, attempt));
-          attempt += 1;
-          reconnectTimer = setTimeout(connect, delayMs);
+        if (closedByCleanup) return;
+        if (evt.code === 4403) {
+          void refreshAuth();
+          return;
         }
+        const shouldRefresh = evt.code === 4401;
+        const delayMs = shouldRefresh ? 300 : Math.min(10000, 1000 * Math.pow(2, attempt));
+        attempt += 1;
+        reconnectTimer = setTimeout(() => {
+          void connect(shouldRefresh);
+        }, delayMs);
       };
 
       ws.onerror = () => {
@@ -160,7 +189,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       };
     };
 
-    connect();
+    void connect(false);
 
     return () => {
       closedByCleanup = true;
@@ -169,7 +198,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (pingTimer) clearInterval(pingTimer);
       ws?.close();
     };
-  }, [profile?.id, queryClient]);
+  }, [profile?.id, queryClient, refreshAuth]);
 
   const unreadCount = conversations.reduce((acc, c) => acc + (c.unread_count || 0), 0);
 

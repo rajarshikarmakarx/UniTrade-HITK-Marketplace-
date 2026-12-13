@@ -13,6 +13,9 @@ class ConnectionManager:
 
     async def connect(self, user_id: str, websocket: WebSocket) -> None:
         await websocket.accept()
+        self.register(user_id, websocket)
+
+    def register(self, user_id: str, websocket: WebSocket) -> None:
         self.active[user_id].add(websocket)
 
     def disconnect(self, user_id: str, websocket: WebSocket) -> None:

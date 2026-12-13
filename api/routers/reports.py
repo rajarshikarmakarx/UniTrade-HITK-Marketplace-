@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import uuid
 from fastapi import APIRouter, Depends, HTTPException, status
 
 from api.core.auth import AuthenticatedUser, get_current_active_user
@@ -15,10 +16,11 @@ async def submit_report(
     user: AuthenticatedUser = Depends(get_current_active_user),
     db: Database = Depends(get_db),
 ) -> dict:
+    target_id = str(payload.target_id)
     if payload.target_type == "listing":
         target = await db.fetch_one(
             "SELECT id, seller_id FROM public.listings WHERE id = %s",
-            (payload.target_id,),
+            (target_id,),
         )
         if not target:
             raise HTTPException(status_code=404, detail="Listing not found.")
@@ -27,17 +29,17 @@ async def submit_report(
                 status_code=400, detail="You cannot report your own listing."
             )
     elif payload.target_type == "user":
-        if payload.target_id == user.id:
+        if target_id == user.id:
             raise HTTPException(status_code=400, detail="You cannot report yourself.")
         target = await db.fetch_one(
-            "SELECT id FROM public.users WHERE id = %s", (payload.target_id,)
+            "SELECT id FROM public.users WHERE id = %s", (target_id,)
         )
         if not target:
             raise HTTPException(status_code=404, detail="User not found.")
     elif payload.target_type == "conversation":
         convo = await db.fetch_one(
             "SELECT id, buyer_id, seller_id FROM public.conversations WHERE id = %s",
-            (payload.target_id,),
+            (target_id,),
         )
         if not convo or user.id not in (str(convo["buyer_id"]), str(convo["seller_id"])):
             raise HTTPException(status_code=404, detail="Conversation not found.")
@@ -47,7 +49,7 @@ async def submit_report(
         SELECT id FROM public.reports
         WHERE reporter_id = %s AND target_type = %s AND target_id = %s AND status = 'open'
         """,
-        (user.id, payload.target_type, payload.target_id),
+        (user.id, payload.target_type, target_id),
     )
     if existing:
         raise HTTPException(
@@ -64,7 +66,7 @@ async def submit_report(
         (
             user.id,
             payload.target_type,
-            payload.target_id,
+            target_id,
             payload.reason,
             payload.notes.strip(),
         ),
@@ -97,12 +99,12 @@ async def list_notifications(
 
 @router.post("/notifications/{notification_id}/read")
 async def mark_notification_read(
-    notification_id: str,
+    notification_id: uuid.UUID,
     user: AuthenticatedUser = Depends(get_current_active_user),
     db: Database = Depends(get_db),
 ) -> dict:
     await db.execute(
         "UPDATE public.notifications SET read_at = now() WHERE id = %s AND user_id = %s",
-        (notification_id, user.id),
+        (str(notification_id), user.id),
     )
     return {"read": True}

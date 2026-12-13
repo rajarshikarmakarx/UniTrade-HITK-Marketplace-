@@ -1,7 +1,8 @@
 from __future__ import annotations
 
+from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
-from typing import Any
+from typing import Any, AsyncIterator
 import uuid
 import pytest
 from fastapi.testclient import TestClient
@@ -9,9 +10,12 @@ from fastapi.testclient import TestClient
 from api.core.auth import create_access_token
 from api.core.config import Settings, get_settings
 from api.core.db import get_db
+from api.core.storage import _get_cached_storage
 from api.index import app
 
 TEST_JWT_SECRET = "test-super-secret-jwt-key-at-least-32-chars"
+CAT_ED_ID = "11111111-1111-1111-1111-111111111111"
+CAT_HOSTEL_ID = "22222222-2222-2222-2222-222222222222"
 
 
 class FakePostgresDB:
@@ -23,13 +27,13 @@ class FakePostgresDB:
         self.refresh_tokens: list[dict[str, Any]] = []
         self.categories: list[dict[str, Any]] = [
             {
-                "id": "cat-ed",
+                "id": CAT_ED_ID,
                 "name": "Engineering Drawing Kits",
                 "slug": "engineering-drawing-kits",
                 "sort_order": 2,
             },
             {
-                "id": "cat-hostel",
+                "id": CAT_HOSTEL_ID,
                 "name": "Hostel Essentials",
                 "slug": "hostel-essentials",
                 "sort_order": 1,
@@ -44,10 +48,19 @@ class FakePostgresDB:
         self.admin_audit_log: list[dict[str, Any]] = []
         self.notifications: list[dict[str, Any]] = []
         self.rate_limits: dict[str, tuple[int, datetime]] = {}
+        self.fail_healthcheck = False
+
+    @asynccontextmanager
+    async def transaction(self) -> AsyncIterator[FakePostgresDB]:
+        yield self
 
     async def fetch_val(self, query: str, params: tuple | list | None = None) -> Any:
         p = list(params or [])
         q = " ".join(query.split()).lower()
+        if q == "select 1":
+            if self.fail_healthcheck:
+                raise RuntimeError("DB down")
+            return 1
         if "check_and_increment_rate_limit" in q or "insert into public.rate_limits" in q:
             if "insert into public.rate_limits" in q:
                 key, window, max_req = p[0], int(p[1]), int(p[3])
@@ -64,7 +77,7 @@ class FakePostgresDB:
             return count <= max_req
 
         if "select count(*) from public.listings where seller_id" in q:
-            uid = p[0]
+            uid = str(p[0])
             return sum(
                 1
                 for l in self.listings
@@ -197,15 +210,15 @@ class FakePostgresDB:
             return dict(u)
 
         if "select id from public.categories where id = %s" in q:
-            c = next((x for x in self.categories if x["id"] == p[0]), None)
+            c = next((x for x in self.categories if x["id"] == str(p[0])), None)
             return dict(c) if c else None
 
         if "insert into public.listings" in q:
             now = datetime.now(timezone.utc)
             row = {
                 "id": str(uuid.uuid4()),
-                "seller_id": p[0],
-                "category_id": p[1],
+                "seller_id": str(p[0]),
+                "category_id": str(p[1]),
                 "title": p[2],
                 "description": p[3],
                 "price_inr": p[4],
@@ -224,7 +237,7 @@ class FakePostgresDB:
         if "insert into public.listing_images" in q:
             row = {
                 "id": str(uuid.uuid4()),
-                "listing_id": p[0],
+                "listing_id": str(p[0]),
                 "storage_path": p[1],
                 "thumb_path": p[2],
                 "position": p[3],
@@ -249,6 +262,19 @@ class FakePostgresDB:
                 "seller_status": u.get("status", "active"),
             }
 
+        if "select id from public.listings where id = %s and deleted_at is null" in q:
+            l = next(
+                (
+                    x
+                    for x in self.listings
+                    if x["id"] == str(p[0])
+                    and x["deleted_at"] is None
+                    and x["moderation_status"] == "visible"
+                ),
+                None,
+            )
+            return {"id": l["id"]} if l else None
+
         if "from public.listings where id = %s" in q:
             l = next((x for x in self.listings if x["id"] == str(p[0])), None)
             return dict(l) if l else None
@@ -259,12 +285,23 @@ class FakePostgresDB:
                 l["status"] = p[0]
             return dict(l) if l else None
 
+        if "update public.listings set " in q and "returning *" in q:
+            lid = str(p[-1])
+            l = next((x for x in self.listings if x["id"] == lid), None)
+            if not l:
+                return None
+            set_part = q.split("set ", 1)[1].split(" where ", 1)[0]
+            cols = [seg.split("=")[0].strip() for seg in set_part.split(",")]
+            for col, val in zip(cols, p[:-1]):
+                l[col] = val
+            return dict(l)
+
         if "from public.conversations where listing_id = %s and buyer_id = %s" in q:
             c = next(
                 (
                     x
                     for x in self.conversations
-                    if x["listing_id"] == p[0] and x["buyer_id"] == p[1]
+                    if x["listing_id"] == str(p[0]) and x["buyer_id"] == str(p[1])
                 ),
                 None,
             )
@@ -275,7 +312,7 @@ class FakePostgresDB:
                 (
                     x
                     for x in self.conversations
-                    if x["listing_id"] == p[0] and x["buyer_id"] == p[1]
+                    if x["listing_id"] == str(p[0]) and x["buyer_id"] == str(p[1])
                 ),
                 None,
             )
@@ -284,9 +321,9 @@ class FakePostgresDB:
             now = datetime.now(timezone.utc)
             row = {
                 "id": str(uuid.uuid4()),
-                "listing_id": p[0],
-                "buyer_id": p[1],
-                "seller_id": p[2],
+                "listing_id": str(p[0]),
+                "buyer_id": str(p[1]),
+                "seller_id": str(p[2]),
                 "last_message_at": None,
                 "last_message_preview": None,
                 "buyer_last_read_at": now,
@@ -302,14 +339,25 @@ class FakePostgresDB:
 
         if "insert into public.messages" in q:
             now = datetime.now(timezone.utc)
+            convo_id = str(p[0])
+            sender_id = str(p[1])
             msg = {
                 "id": str(uuid.uuid4()),
-                "conversation_id": p[0],
-                "sender_id": p[1],
+                "conversation_id": convo_id,
+                "sender_id": sender_id,
                 "body": p[2],
                 "created_at": now,
             }
             self.messages.append(msg)
+            # Emulate trg_message_insert trigger
+            for conv in self.conversations:
+                if conv["id"] == convo_id:
+                    conv["last_message_at"] = now
+                    conv["last_message_preview"] = p[2][:120]
+                    if sender_id == conv["buyer_id"]:
+                        conv["buyer_last_read_at"] = now
+                    elif sender_id == conv["seller_id"]:
+                        conv["seller_last_read_at"] = now
             return dict(msg)
 
         if "from public.reports where reporter_id = %s" in q:
@@ -317,9 +365,9 @@ class FakePostgresDB:
                 (
                     x
                     for x in self.reports
-                    if x["reporter_id"] == p[0]
+                    if x["reporter_id"] == str(p[0])
                     and x["target_type"] == p[1]
-                    and x["target_id"] == p[2]
+                    and x["target_id"] == str(p[2])
                     and x["status"] == "open"
                 ),
                 None,
@@ -329,9 +377,9 @@ class FakePostgresDB:
         if "insert into public.reports" in q:
             row = {
                 "id": str(uuid.uuid4()),
-                "reporter_id": p[0],
+                "reporter_id": str(p[0]),
                 "target_type": p[1],
-                "target_id": p[2],
+                "target_id": str(p[2]),
                 "reason": p[3],
                 "notes": p[4],
                 "status": "open",
@@ -375,6 +423,34 @@ class FakePostgresDB:
                 and l["moderation_status"] == "visible"
                 and l["deleted_at"] is None
             ]
+            if "from public.search_listings" in q and len(p) >= 8:
+                q_str, cat_slug, cond, min_p, max_p, sort_by, page, page_size = p[:8]
+                if cat_slug:
+                    cat = next((x for x in self.categories if x["slug"] == cat_slug), None)
+                    rows = [l for l in rows if cat and l["category_id"] == cat["id"]]
+                if cond:
+                    rows = [l for l in rows if l["condition"] == cond]
+                if min_p is not None:
+                    rows = [l for l in rows if l["price_inr"] >= min_p]
+                if max_p is not None:
+                    rows = [l for l in rows if l["price_inr"] <= max_p]
+                if q_str:
+                    ql = q_str.lower()
+                    rows = [
+                        l
+                        for l in rows
+                        if ql in l["title"].lower() or ql in l["description"].lower()
+                    ]
+                if sort_by == "price_asc":
+                    rows = sorted(rows, key=lambda l: l["price_inr"])
+                elif sort_by == "price_desc":
+                    rows = sorted(rows, key=lambda l: l["price_inr"], reverse=True)
+                total = len(rows)
+                start = (max(1, int(page)) - 1) * int(page_size)
+                rows = rows[start : start + int(page_size)]
+            else:
+                total = len(rows)
+
             out = []
             for l in rows:
                 c = next((x for x in self.categories if x["id"] == l["category_id"]), {})
@@ -390,7 +466,7 @@ class FakePostgresDB:
                         "seller_avatar_url": None,
                         "cover_storage_path": None,
                         "cover_thumb_path": None,
-                        "total_count": len(rows),
+                        "total_count": total,
                     }
                 )
             return out
@@ -404,8 +480,26 @@ class FakePostgresDB:
         if "update public.users set reverify_required = true" in q:
             return []
 
-        if "from public.listings where status = 'available'" in q:
-            return []
+        if "from public.listings l where l.status = 'available'" in q:
+            now, soon, cutoff = p[0], p[1], p[2]
+            out = []
+            for l in self.listings:
+                if (
+                    l["status"] == "available"
+                    and l["moderation_status"] == "visible"
+                    and l["deleted_at"] is None
+                    and now < l["expires_at"] <= soon
+                ):
+                    already = any(
+                        n.get("user_id") == l["seller_id"]
+                        and n.get("type") == "listing_expiring"
+                        and n.get("link") == f"/listings/{l['id']}"
+                        and n.get("created_at", now) > cutoff
+                        for n in self.notifications
+                    )
+                    if not already:
+                        out.append(dict(l))
+            return out
 
         return []
 
@@ -441,7 +535,7 @@ class FakePostgresDB:
             self.refresh_tokens.append(
                 {
                     "id": str(uuid.uuid4()),
-                    "user_id": p[0],
+                    "user_id": str(p[0]),
                     "token_hash": p[1],
                     "expires_at": p[2],
                     "revoked_at": None,
@@ -451,49 +545,70 @@ class FakePostgresDB:
             for rt in self.refresh_tokens:
                 if rt["token_hash"] == p[0]:
                     rt["revoked_at"] = datetime.now(timezone.utc)
+        elif "update public.refresh_tokens set revoked_at = now() where id = %s" in q:
+            for rt in self.refresh_tokens:
+                if rt["id"] == p[0]:
+                    rt["revoked_at"] = datetime.now(timezone.utc)
+        elif "update public.refresh_tokens set revoked_at = now() where user_id = %s" in q:
+            for rt in self.refresh_tokens:
+                if rt["user_id"] == str(p[0]) and rt["revoked_at"] is None:
+                    rt["revoked_at"] = datetime.now(timezone.utc)
+        elif "insert into public.saved_listings" in q:
+            uid, lid = str(p[0]), str(p[1])
+            if not any(
+                s["user_id"] == uid and s["listing_id"] == lid
+                for s in self.saved_listings
+            ):
+                self.saved_listings.append({"user_id": uid, "listing_id": lid})
+        elif "delete from public.saved_listings" in q:
+            uid, lid = str(p[0]), str(p[1])
+            self.saved_listings = [
+                s
+                for s in self.saved_listings
+                if not (s["user_id"] == uid and s["listing_id"] == lid)
+            ]
+        elif "delete from public.listing_images where listing_id = %s" in q:
+            self.listing_images = [
+                i for i in self.listing_images if i["listing_id"] != str(p[0])
+            ]
         elif "update public.listings set deleted_at = now() where id = %s" in q:
             for l in self.listings:
-                if l["id"] == p[0]:
+                if l["id"] == str(p[0]):
                     l["deleted_at"] = datetime.now(timezone.utc)
         elif "update public.listings set moderation_status = 'removed'" in q:
             for l in self.listings:
-                if l["id"] == p[1]:
+                if l["id"] == str(p[1]):
                     l["moderation_status"] = "removed"
                     l["removed_reason"] = p[0]
         elif "insert into public.notifications" in q:
+            notif_type = "listing_removed" if "'listing_removed'" in q else "listing_expiring" if "'listing_expiring'" in q else "general"
+            link = p[2] if len(p) > 2 else "/activity"
             self.notifications.append(
                 {
                     "id": str(uuid.uuid4()),
-                    "user_id": p[0],
+                    "user_id": str(p[0]),
+                    "type": notif_type,
                     "body": p[1],
+                    "link": link,
+                    "created_at": datetime.now(timezone.utc),
                 }
             )
         elif "insert into public.admin_audit_log" in q:
             self.admin_audit_log.append(
                 {
                     "id": str(uuid.uuid4()),
-                    "admin_id": p[0],
+                    "admin_id": str(p[0]),
                     "action": p[1],
                     "target_type": p[2],
-                    "target_id": p[3],
+                    "target_id": str(p[3]),
                     "reason": p[4],
                 }
             )
         elif "update public.users set status = 'suspended'" in q:
             for u in self.users:
-                if u["id"] == p[1]:
+                if u["id"] == str(p[1]):
                     u["status"] = "suspended"
                     u["suspended_reason"] = p[0]
-        elif "update public.conversations set last_message_at = %s" in q:
-            convo_id = str(p[3])
-            for conv in self.conversations:
-                if conv["id"] == convo_id:
-                    conv["last_message_at"] = p[0]
-                    conv["last_message_preview"] = p[1]
-                    if "buyer_last_read_at = %s" in q:
-                        conv["buyer_last_read_at"] = p[2]
-                    else:
-                        conv["seller_last_read_at"] = p[2]
         elif "update public.conversations set buyer_last_read_at = %s" in q:
             convo_id = str(p[1])
             for conv in self.conversations:
@@ -504,6 +619,22 @@ class FakePostgresDB:
             for conv in self.conversations:
                 if conv["id"] == convo_id:
                     conv["seller_last_read_at"] = p[0]
+        elif "delete from public.otp_codes where created_at < %s" in q:
+            self.otp_codes = [o for o in self.otp_codes if o["created_at"] >= p[0]]
+        elif "delete from public.rate_limits where window_start < %s" in q:
+            self.rate_limits = {
+                k: v for k, v in self.rate_limits.items() if v[1] >= p[0]
+            }
+        elif "delete from public.refresh_tokens" in q:
+            now_dt, revoked_cutoff = p[0], p[1]
+            self.refresh_tokens = [
+                rt
+                for rt in self.refresh_tokens
+                if not (
+                    rt["expires_at"] < now_dt
+                    or (rt["revoked_at"] is not None and rt["revoked_at"] < revoked_cutoff)
+                )
+            ]
 
 
 def make_token(user_id: str) -> str:
@@ -520,6 +651,7 @@ def fake_db() -> FakePostgresDB:
 
 @pytest.fixture()
 def client(fake_db: FakePostgresDB, tmp_path) -> TestClient:
+    _get_cached_storage.cache_clear()
     test_settings = Settings(
         _env_file=None,
         database_url="postgresql://fake/fake",
@@ -536,3 +668,4 @@ def client(fake_db: FakePostgresDB, tmp_path) -> TestClient:
     with TestClient(app) as tc:
         yield tc
     app.dependency_overrides.clear()
+    _get_cached_storage.cache_clear()

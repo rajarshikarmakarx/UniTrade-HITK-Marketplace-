@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+import asyncio
 from datetime import datetime, timezone
+import json
+import uuid
 from fastapi import (
     APIRouter,
     BackgroundTasks,
@@ -16,6 +19,7 @@ from api.core.auth import (
     AuthenticatedUser,
     decode_access_token,
     get_current_active_user,
+    verify_active_user_id,
 )
 from api.core.config import Settings, get_settings
 from api.core.db import Database, get_db
@@ -100,9 +104,10 @@ async def get_or_create_conversation(
     user: AuthenticatedUser = Depends(get_current_active_user),
     db: Database = Depends(get_db),
 ) -> dict:
+    lid = str(payload.listing_id)
     listing = await db.fetch_one(
         "SELECT * FROM public.listings WHERE id = %s",
-        (payload.listing_id,),
+        (lid,),
     )
     if (
         not listing
@@ -119,7 +124,7 @@ async def get_or_create_conversation(
 
     existing = await db.fetch_one(
         "SELECT * FROM public.conversations WHERE listing_id = %s AND buyer_id = %s",
-        (payload.listing_id, user.id),
+        (lid, user.id),
     )
     if existing:
         return {"conversation": existing, "created": False}
@@ -147,7 +152,7 @@ async def get_or_create_conversation(
         ON CONFLICT (listing_id, buyer_id) DO UPDATE SET listing_id = EXCLUDED.listing_id
         RETURNING *
         """,
-        (payload.listing_id, user.id, listing["seller_id"]),
+        (lid, user.id, listing["seller_id"]),
     )
     if row:
         await ws_manager.send_to_users(
@@ -176,13 +181,14 @@ async def _get_participant_conversation(
 
 @router.get("/conversations/{conversation_id}/messages")
 async def list_messages(
-    conversation_id: str,
-    before: str | None = Query(default=None),
+    conversation_id: uuid.UUID,
+    before: datetime | None = Query(default=None),
     limit: int = Query(default=50, ge=1, le=100),
     user: AuthenticatedUser = Depends(get_current_active_user),
     db: Database = Depends(get_db),
 ) -> dict:
-    await _get_participant_conversation(conversation_id, user.id, db)
+    cid = str(conversation_id)
+    await _get_participant_conversation(cid, user.id, db)
 
     if before:
         rows = await db.fetch_all(
@@ -193,7 +199,7 @@ async def list_messages(
             ORDER BY created_at DESC
             LIMIT %s
             """,
-            (conversation_id, before, limit + 1),
+            (cid, before, limit + 1),
         )
     else:
         rows = await db.fetch_all(
@@ -204,7 +210,7 @@ async def list_messages(
             ORDER BY created_at DESC
             LIMIT %s
             """,
-            (conversation_id, limit + 1),
+            (cid, limit + 1),
         )
 
     has_more = len(rows) > limit
@@ -214,14 +220,15 @@ async def list_messages(
 
 @router.post("/conversations/{conversation_id}/messages", status_code=status.HTTP_201_CREATED)
 async def send_message(
-    conversation_id: str,
+    conversation_id: uuid.UUID,
     payload: MessageCreateRequest,
     background_tasks: BackgroundTasks,
     user: AuthenticatedUser = Depends(get_current_active_user),
     db: Database = Depends(get_db),
     settings: Settings = Depends(get_settings),
 ) -> dict:
-    convo = await _get_participant_conversation(conversation_id, user.id, db)
+    cid = str(conversation_id)
+    convo = await _get_participant_conversation(cid, user.id, db)
 
     other_user_id = (
         str(convo["seller_id"])
@@ -246,38 +253,23 @@ async def send_message(
         error_message="You are sending messages too quickly. Please wait a moment.",
     )
 
+    # DB trigger trg_message_insert updates conversations metadata & sender read pointer
     msg = await db.fetch_one(
         """
         INSERT INTO public.messages (conversation_id, sender_id, body)
         VALUES (%s, %s, %s)
         RETURNING id, conversation_id, sender_id, body, created_at
         """,
-        (conversation_id, user.id, payload.body),
+        (cid, user.id, payload.body),
     )
     assert msg is not None
-
-    read_col = (
-        "buyer_last_read_at"
-        if str(convo["buyer_id"]) == user.id
-        else "seller_last_read_at"
-    )
-    await db.execute(
-        f"""
-        UPDATE public.conversations
-        SET last_message_at = %s,
-            last_message_preview = %s,
-            {read_col} = %s
-        WHERE id = %s
-        """,
-        (msg["created_at"], payload.body[:120], msg["created_at"], conversation_id),
-    )
 
     # Push real-time message notification via WebSocket to both participants
     await ws_manager.send_to_users(
         [str(convo["buyer_id"]), str(convo["seller_id"])],
         {
             "type": "message.created",
-            "conversation_id": str(conversation_id),
+            "conversation_id": cid,
             "message": {
                 "id": str(msg["id"]),
                 "conversation_id": str(msg["conversation_id"]),
@@ -328,11 +320,12 @@ async def send_message(
 
 @router.post("/conversations/{conversation_id}/read")
 async def mark_conversation_read(
-    conversation_id: str,
+    conversation_id: uuid.UUID,
     user: AuthenticatedUser = Depends(get_current_active_user),
     db: Database = Depends(get_db),
 ) -> dict:
-    convo = await _get_participant_conversation(conversation_id, user.id, db)
+    cid = str(conversation_id)
+    convo = await _get_participant_conversation(cid, user.id, db)
     now_dt = datetime.now(timezone.utc)
     field = (
         "buyer_last_read_at"
@@ -341,9 +334,9 @@ async def mark_conversation_read(
     )
     await db.execute(
         f"UPDATE public.conversations SET {field} = %s WHERE id = %s",
-        (now_dt, conversation_id),
+        (now_dt, cid),
     )
-    return {"conversation_id": conversation_id, "read_at": now_dt.isoformat()}
+    return {"conversation_id": cid, "read_at": now_dt.isoformat()}
 
 
 @router.websocket("/ws/inbox")
@@ -351,15 +344,40 @@ async def inbox_websocket(
     websocket: WebSocket,
     token: str = Query(default=""),
     settings: Settings = Depends(get_settings),
+    db: Database = Depends(get_db),
 ) -> None:
+    await websocket.accept()
+    used_message_auth = False
+
+    if not token:
+        used_message_auth = True
+        try:
+            raw = await asyncio.wait_for(websocket.receive_text(), timeout=5.0)
+            msg = json.loads(raw)
+            if not isinstance(msg, dict) or msg.get("type") != "auth":
+                await websocket.close(code=4401)
+                return
+            token = str(msg.get("token") or "")
+        except Exception:
+            await websocket.close(code=4401)
+            return
+
     try:
         claims = decode_access_token(token, settings)
         user_id = str(claims["sub"])
+        await verify_active_user_id(user_id, db)
+    except HTTPException as exc:
+        close_code = 4403 if exc.status_code == status.HTTP_403_FORBIDDEN else 4401
+        await websocket.close(code=close_code)
+        return
     except Exception:
         await websocket.close(code=4401)
         return
 
-    await ws_manager.connect(user_id, websocket)
+    ws_manager.register(user_id, websocket)
+    if used_message_auth:
+        await websocket.send_json({"type": "auth.ok"})
+
     try:
         while True:
             text = await websocket.receive_text()

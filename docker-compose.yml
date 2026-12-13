@@ -6,8 +6,6 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-unitrade}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-unitrade_dev_pass}
       POSTGRES_DB: ${POSTGRES_DB:-unitrade}
-    ports:
-      - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./db/migrations/0001_initial_schema.sql:/docker-entrypoint-initdb.d/01_initial_schema.sql:ro
@@ -45,8 +43,12 @@ services:
       R2_BUCKET_NAME: ${R2_BUCKET_NAME:-unitrade-media}
       R2_ENDPOINT_URL: ${R2_ENDPOINT_URL:-}
       R2_PUBLIC_BASE_URL: ${R2_PUBLIC_BASE_URL:-}
-    ports:
-      - "8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
     volumes:
       - uploads_data:/app/uploads
 
@@ -56,7 +58,8 @@ services:
       dockerfile: frontend/Dockerfile
     restart: unless-stopped
     depends_on:
-      - api
+      api:
+        condition: service_healthy
     ports:
       - "80:80"
 

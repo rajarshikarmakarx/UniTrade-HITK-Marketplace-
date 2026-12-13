@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import uuid
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from api.core.auth import AuthenticatedUser, require_admin
@@ -11,7 +12,7 @@ router = APIRouter(prefix="/admin", tags=["admin"])
 
 
 async def _write_audit_log(
-    db: Database,
+    db: Database | object,
     admin_id: str,
     action: str,
     target_type: str,
@@ -19,12 +20,77 @@ async def _write_audit_log(
     reason: str | None = None,
     metadata: dict | None = None,
 ) -> None:
-    await db.execute(
+    await db.execute(  # type: ignore[attr-defined]
         """
         INSERT INTO public.admin_audit_log (admin_id, action, target_type, target_id, reason, metadata)
         VALUES (%s, %s, %s, %s, %s, %s::jsonb)
         """,
         (admin_id, action, target_type, target_id, reason, json.dumps(metadata or {})),
+    )
+
+
+async def _remove_listing_tx(
+    tx: object, listing_id: str, admin_id: str, reason: str
+) -> None:
+    listing = await tx.fetch_one(  # type: ignore[attr-defined]
+        "SELECT id, seller_id, title FROM public.listings WHERE id = %s",
+        (listing_id,),
+    )
+    if not listing:
+        raise HTTPException(status_code=404, detail="Listing not found.")
+
+    await tx.execute(  # type: ignore[attr-defined]
+        "UPDATE public.listings SET moderation_status = 'removed', removed_reason = %s WHERE id = %s",
+        (reason, listing_id),
+    )
+    await tx.execute(  # type: ignore[attr-defined]
+        """
+        INSERT INTO public.notifications (user_id, type, title, body, link)
+        VALUES (%s, 'listing_removed', 'Listing removed by moderator', %s, '/activity')
+        """,
+        (
+            listing["seller_id"],
+            f'Your listing "{listing["title"]}" was removed: {reason}',
+        ),
+    )
+    await _write_audit_log(
+        tx,
+        admin_id=admin_id,
+        action="REMOVE_LISTING",
+        target_type="listing",
+        target_id=listing_id,
+        reason=reason,
+        metadata={"title": listing["title"], "seller_id": str(listing["seller_id"])},
+    )
+
+
+async def _suspend_user_tx(
+    tx: object, user_id: str, admin_id: str, reason: str
+) -> None:
+    if user_id == admin_id:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="You cannot suspend your own administrator account.",
+        )
+    target = await tx.fetch_one("SELECT id FROM public.users WHERE id = %s", (user_id,))  # type: ignore[attr-defined]
+    if not target:
+        raise HTTPException(status_code=404, detail="User not found.")
+
+    await tx.execute(  # type: ignore[attr-defined]
+        "UPDATE public.users SET status = 'suspended', suspended_reason = %s WHERE id = %s",
+        (reason, user_id),
+    )
+    await tx.execute(  # type: ignore[attr-defined]
+        "UPDATE public.refresh_tokens SET revoked_at = now() WHERE user_id = %s",
+        (user_id,),
+    )
+    await _write_audit_log(
+        tx,
+        admin_id=admin_id,
+        action="SUSPEND_USER",
+        target_type="user",
+        target_id=user_id,
+        reason=reason,
     )
 
 
@@ -189,173 +255,125 @@ async def list_audit_logs(
 
 @router.post("/listings/{listing_id}/remove")
 async def remove_listing(
-    listing_id: str,
+    listing_id: uuid.UUID,
     payload: AdminReasonRequest,
     admin: AuthenticatedUser = Depends(require_admin),
     db: Database = Depends(get_db),
 ) -> dict:
-    listing = await db.fetch_one(
-        "SELECT id, seller_id, title FROM public.listings WHERE id = %s",
-        (listing_id,),
-    )
-    if not listing:
-        raise HTTPException(status_code=404, detail="Listing not found.")
-
-    await db.execute(
-        "UPDATE public.listings SET moderation_status = 'removed', removed_reason = %s WHERE id = %s",
-        (payload.reason.strip(), listing_id),
-    )
-
-    await db.execute(
-        """
-        INSERT INTO public.notifications (user_id, type, title, body, link)
-        VALUES (%s, 'listing_removed', 'Listing removed by moderator', %s, '/activity')
-        """,
-        (
-            listing["seller_id"],
-            f'Your listing "{listing["title"]}" was removed: {payload.reason.strip()}',
-        ),
-    )
-
-    await _write_audit_log(
-        db,
-        admin_id=admin.id,
-        action="REMOVE_LISTING",
-        target_type="listing",
-        target_id=listing_id,
-        reason=payload.reason.strip(),
-        metadata={"title": listing["title"], "seller_id": str(listing["seller_id"])},
-    )
-    return {"removed": True, "listing_id": listing_id}
+    lid = str(listing_id)
+    async with db.transaction() as tx:
+        await _remove_listing_tx(tx, lid, admin.id, payload.reason.strip())
+    return {"removed": True, "listing_id": lid}
 
 
 @router.post("/users/{user_id}/suspend")
 async def suspend_user(
-    user_id: str,
+    user_id: uuid.UUID,
     payload: AdminReasonRequest,
     admin: AuthenticatedUser = Depends(require_admin),
     db: Database = Depends(get_db),
 ) -> dict:
-    if user_id == admin.id:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="You cannot suspend your own administrator account.",
-        )
-    target = await db.fetch_one("SELECT id FROM public.users WHERE id = %s", (user_id,))
-    if not target:
-        raise HTTPException(status_code=404, detail="User not found.")
-
-    await db.execute(
-        "UPDATE public.users SET status = 'suspended', suspended_reason = %s WHERE id = %s",
-        (payload.reason.strip(), user_id),
-    )
-    await db.execute(
-        "UPDATE public.refresh_tokens SET revoked_at = now() WHERE user_id = %s",
-        (user_id,),
-    )
-    await _write_audit_log(
-        db,
-        admin_id=admin.id,
-        action="SUSPEND_USER",
-        target_type="user",
-        target_id=user_id,
-        reason=payload.reason.strip(),
-    )
-    return {"suspended": True, "user_id": user_id}
+    uid = str(user_id)
+    async with db.transaction() as tx:
+        await _suspend_user_tx(tx, uid, admin.id, payload.reason.strip())
+    return {"suspended": True, "user_id": uid}
 
 
 @router.post("/users/{user_id}/reinstate")
 async def reinstate_user(
-    user_id: str,
+    user_id: uuid.UUID,
     payload: AdminReasonRequest,
     admin: AuthenticatedUser = Depends(require_admin),
     db: Database = Depends(get_db),
 ) -> dict:
-    target = await db.fetch_one("SELECT id FROM public.users WHERE id = %s", (user_id,))
-    if not target:
-        raise HTTPException(status_code=404, detail="User not found.")
+    uid = str(user_id)
+    async with db.transaction() as tx:
+        target = await tx.fetch_one("SELECT id FROM public.users WHERE id = %s", (uid,))
+        if not target:
+            raise HTTPException(status_code=404, detail="User not found.")
 
-    await db.execute(
-        "UPDATE public.users SET status = 'active', suspended_reason = NULL WHERE id = %s",
-        (user_id,),
-    )
-    await _write_audit_log(
-        db,
-        admin_id=admin.id,
-        action="REINSTATE_USER",
-        target_type="user",
-        target_id=user_id,
-        reason=payload.reason.strip(),
-    )
-    return {"reinstated": True, "user_id": user_id}
+        await tx.execute(
+            "UPDATE public.users SET status = 'active', suspended_reason = NULL WHERE id = %s",
+            (uid,),
+        )
+        await _write_audit_log(
+            tx,
+            admin_id=admin.id,
+            action="REINSTATE_USER",
+            target_type="user",
+            target_id=uid,
+            reason=payload.reason.strip(),
+        )
+    return {"reinstated": True, "user_id": uid}
 
 
 @router.post("/reports/{report_id}/resolve")
 async def resolve_report(
-    report_id: str,
+    report_id: uuid.UUID,
     payload: AdminResolveReportRequest,
     admin: AuthenticatedUser = Depends(require_admin),
     db: Database = Depends(get_db),
 ) -> dict:
-    report = await db.fetch_one(
-        "SELECT * FROM public.reports WHERE id = %s", (report_id,)
-    )
-    if not report:
-        raise HTTPException(status_code=404, detail="Report not found.")
-
+    rid = str(report_id)
     reason_text = payload.resolution_notes.strip() or f"Report {payload.status}"
 
-    if payload.action == "remove_listing" and report["target_type"] == "listing":
-        await remove_listing(
-            str(report["target_id"]), AdminReasonRequest(reason=reason_text), admin, db
+    async with db.transaction() as tx:
+        report = await tx.fetch_one(
+            "SELECT * FROM public.reports WHERE id = %s", (rid,)
         )
-    elif payload.action == "suspend_user":
-        target_user_id = str(report["target_id"])
-        if report["target_type"] == "listing":
-            listing = await db.fetch_one(
-                "SELECT seller_id FROM public.listings WHERE id = %s",
-                (report["target_id"],),
-            )
-            if listing:
-                target_user_id = str(listing["seller_id"])
-        if target_user_id and report["target_type"] in ("user", "listing"):
-            await suspend_user(
-                target_user_id, AdminReasonRequest(reason=reason_text), admin, db
-            )
+        if not report:
+            raise HTTPException(status_code=404, detail="Report not found.")
 
-    updated = await db.fetch_one(
-        """
-        UPDATE public.reports
-        SET status = %s,
-            resolved_by = %s,
-            resolution_notes = %s,
-            resolved_at = now()
-        WHERE id = %s
-        RETURNING *
-        """,
-        (payload.status, admin.id, payload.resolution_notes.strip(), report_id),
-    )
+        if payload.action == "remove_listing" and report["target_type"] == "listing":
+            await _remove_listing_tx(
+                tx, str(report["target_id"]), admin.id, reason_text
+            )
+        elif payload.action == "suspend_user":
+            target_user_id = str(report["target_id"])
+            if report["target_type"] == "listing":
+                listing = await tx.fetch_one(
+                    "SELECT seller_id FROM public.listings WHERE id = %s",
+                    (report["target_id"],),
+                )
+                if listing:
+                    target_user_id = str(listing["seller_id"])
+            if target_user_id and report["target_type"] in ("user", "listing"):
+                await _suspend_user_tx(tx, target_user_id, admin.id, reason_text)
 
-    await _write_audit_log(
-        db,
-        admin_id=admin.id,
-        action=f"REPORT_{payload.status.upper()}",
-        target_type="report",
-        target_id=report_id,
-        reason=reason_text,
-        metadata={"linked_action": payload.action},
-    )
+        updated = await tx.fetch_one(
+            """
+            UPDATE public.reports
+            SET status = %s,
+                resolved_by = %s,
+                resolution_notes = %s,
+                resolved_at = now()
+            WHERE id = %s
+            RETURNING *
+            """,
+            (payload.status, admin.id, payload.resolution_notes.strip(), rid),
+        )
+
+        await _write_audit_log(
+            tx,
+            admin_id=admin.id,
+            action=f"REPORT_{payload.status.upper()}",
+            target_type="report",
+            target_id=rid,
+            reason=reason_text,
+            metadata={"linked_action": payload.action},
+        )
     return {"report": updated}
 
 
 @router.get("/reports/{report_id}/conversation")
 async def view_reported_conversation(
-    report_id: str,
+    report_id: uuid.UUID,
     admin: AuthenticatedUser = Depends(require_admin),
     db: Database = Depends(get_db),
 ) -> dict:
+    rid = str(report_id)
     report = await db.fetch_one(
-        "SELECT * FROM public.reports WHERE id = %s", (report_id,)
+        "SELECT * FROM public.reports WHERE id = %s", (rid,)
     )
     if not report:
         raise HTTPException(status_code=404, detail="Report not found.")
@@ -389,7 +407,7 @@ async def view_reported_conversation(
         action="VIEW_REPORTED_CHAT",
         target_type="conversation",
         target_id=str(report["target_id"]),
-        reason=f"Inspection for report {report_id}",
-        metadata={"report_id": report_id},
+        reason=f"Inspection for report {rid}",
+        metadata={"report_id": rid},
     )
     return {"conversation": convo, "messages": messages}

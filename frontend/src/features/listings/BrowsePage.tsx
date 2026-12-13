@@ -64,8 +64,8 @@ export function BrowsePage() {
   );
   const [minPrice, setMinPrice] = useState(searchParams.get('min') || '');
   const [maxPrice, setMaxPrice] = useState(searchParams.get('max') || '');
-  const [sort, setSort] = useState<'newest' | 'price_asc' | 'price_desc'>(
-    (searchParams.get('sort') as 'newest' | 'price_asc' | 'price_desc') || 'newest'
+  const [sort, setSort] = useState<'newest' | 'price_asc' | 'price_desc' | 'relevance'>(
+    (searchParams.get('sort') as 'newest' | 'price_asc' | 'price_desc' | 'relevance') || 'newest'
   );
   const [page, setPage] = useState(Number(searchParams.get('page') || 1));
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -317,12 +317,13 @@ export function BrowsePage() {
             aria-label="Sort listings"
             value={sort}
             onChange={(e) => {
-              setSort(e.target.value as 'newest' | 'price_asc' | 'price_desc');
+              setSort(e.target.value as 'newest' | 'price_asc' | 'price_desc' | 'relevance');
               setPage(1);
             }}
             className="h-9 px-2.5 sm:px-3 rounded-control bg-surface border border-border-subtle text-[12px] sm:text-[13px] font-medium text-navy focus:border-navy focus:outline-none cursor-pointer"
           >
             <option value="newest">Newest first</option>
+            {debouncedQuery && <option value="relevance">Relevance</option>}
             <option value="price_asc">Price: Low to High</option>
             <option value="price_desc">Price: High to Low</option>
           </select>

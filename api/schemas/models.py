@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from typing import Literal
+import uuid
 from pydantic import BaseModel, Field, field_validator
 
 
@@ -48,7 +49,7 @@ class DevLoginRequest(CheckEmailRequest):
 
 
 class RefreshTokenRequest(BaseModel):
-    refresh_token: str = Field(min_length=16, max_length=500)
+    refresh_token: str | None = Field(default=None, min_length=16, max_length=500)
 
 
 class CheckEmailResponse(BaseModel):
@@ -89,7 +90,7 @@ class ListingImageInput(BaseModel):
 
 
 class ListingCreateRequest(BaseModel):
-    category_id: str = Field(min_length=1)
+    category_id: uuid.UUID
     title: str = Field(min_length=5, max_length=80)
     description: str = Field(default="", max_length=1000)
     price_inr: int = Field(gt=0, le=1_000_000)
@@ -106,7 +107,7 @@ class ListingCreateRequest(BaseModel):
 
 
 class ListingUpdateRequest(BaseModel):
-    category_id: str | None = None
+    category_id: uuid.UUID | None = None
     title: str | None = Field(default=None, min_length=5, max_length=80)
     description: str | None = Field(default=None, max_length=1000)
     price_inr: int | None = Field(default=None, gt=0, le=1_000_000)
@@ -119,7 +120,7 @@ class ListingStatusRequest(BaseModel):
 
 
 class ConversationCreateRequest(BaseModel):
-    listing_id: str = Field(min_length=1)
+    listing_id: uuid.UUID
 
 
 class MessageCreateRequest(BaseModel):
@@ -138,7 +139,7 @@ class MessageCreateRequest(BaseModel):
 
 class ReportCreateRequest(BaseModel):
     target_type: Literal["listing", "user", "conversation"]
-    target_id: str = Field(min_length=1)
+    target_id: uuid.UUID
     reason: ReportReason
     notes: str = Field(default="", max_length=500)
 

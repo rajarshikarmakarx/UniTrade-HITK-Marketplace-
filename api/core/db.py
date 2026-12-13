@@ -1,10 +1,58 @@
 from __future__ import annotations
 
-from typing import Any
+from contextlib import asynccontextmanager
+from typing import Any, AsyncIterator
+from psycopg import AsyncConnection
 from psycopg.rows import dict_row
 from psycopg_pool import AsyncConnectionPool
 
 from api.core.config import get_settings
+
+
+class _ConnectionRunner:
+    """Runs queries against a single checked-out psycopg connection."""
+
+    def __init__(self, conn: AsyncConnection[Any]) -> None:
+        self._conn = conn
+
+    async def fetch_one(
+        self, query: str, params: tuple[Any, ...] | list[Any] | None = None
+    ) -> dict[str, Any] | None:
+        async with self._conn.cursor() as cur:
+            if params is None:
+                await cur.execute(query)
+            else:
+                await cur.execute(query, params)
+            row = await cur.fetchone()
+            return dict(row) if row is not None else None
+
+    async def fetch_all(
+        self, query: str, params: tuple[Any, ...] | list[Any] | None = None
+    ) -> list[dict[str, Any]]:
+        async with self._conn.cursor() as cur:
+            if params is None:
+                await cur.execute(query)
+            else:
+                await cur.execute(query, params)
+            rows = await cur.fetchall()
+            return [dict(r) for r in rows]
+
+    async def execute(
+        self, query: str, params: tuple[Any, ...] | list[Any] | None = None
+    ) -> None:
+        async with self._conn.cursor() as cur:
+            if params is None:
+                await cur.execute(query)
+            else:
+                await cur.execute(query, params)
+
+    async def fetch_val(
+        self, query: str, params: tuple[Any, ...] | list[Any] | None = None
+    ) -> Any:
+        row = await self.fetch_one(query, params)
+        if not row:
+            return None
+        return next(iter(row.values()))
 
 
 class Database:
@@ -30,6 +78,16 @@ class Database:
             await self.pool.close()
             self.pool = None
 
+    @asynccontextmanager
+    async def transaction(self) -> AsyncIterator[_ConnectionRunner]:
+        """Acquire one connection and wrap all queries inside an atomic transaction."""
+        if self.pool is None:
+            await self.open()
+        assert self.pool is not None
+        async with self.pool.connection() as conn:
+            async with conn.transaction():
+                yield _ConnectionRunner(conn)
+
     async def fetch_one(
         self, query: str, params: tuple[Any, ...] | list[Any] | None = None
     ) -> dict[str, Any] | None:
@@ -37,10 +95,7 @@ class Database:
             await self.open()
         assert self.pool is not None
         async with self.pool.connection() as conn:
-            async with conn.cursor() as cur:
-                await cur.execute(query, params or ())
-                row = await cur.fetchone()
-                return dict(row) if row is not None else None
+            return await _ConnectionRunner(conn).fetch_one(query, params)
 
     async def fetch_all(
         self, query: str, params: tuple[Any, ...] | list[Any] | None = None
@@ -49,10 +104,7 @@ class Database:
             await self.open()
         assert self.pool is not None
         async with self.pool.connection() as conn:
-            async with conn.cursor() as cur:
-                await cur.execute(query, params or ())
-                rows = await cur.fetchall()
-                return [dict(r) for r in rows]
+            return await _ConnectionRunner(conn).fetch_all(query, params)
 
     async def execute(
         self, query: str, params: tuple[Any, ...] | list[Any] | None = None
@@ -61,8 +113,7 @@ class Database:
             await self.open()
         assert self.pool is not None
         async with self.pool.connection() as conn:
-            async with conn.cursor() as cur:
-                await cur.execute(query, params or ())
+            await _ConnectionRunner(conn).execute(query, params)
 
     async def fetch_val(
         self, query: str, params: tuple[Any, ...] | list[Any] | None = None

@@ -32,21 +32,35 @@ import type {
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) || '/api';
 const DEMO_ALLOWED_DOMAINS = ['heritageit.edu.in'];
 
-async function tryRefreshAccessToken(): Promise<string | null> {
-  const { refreshToken } = getStoredTokens();
-  if (!refreshToken) return null;
-  const resp = await fetch(`${API_BASE}/auth/refresh`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ refresh_token: refreshToken }),
-  });
-  if (!resp.ok) {
-    clearStoredTokens();
-    return null;
-  }
-  const data = (await resp.json()) as { access_token: string };
-  setStoredTokens(data.access_token);
-  return data.access_token;
+let refreshPromise: Promise<string | null> | null = null;
+
+export async function tryRefreshAccessToken(): Promise<string | null> {
+  if (isDemoMode) return null;
+  if (refreshPromise) return refreshPromise;
+
+  refreshPromise = (async () => {
+    try {
+      const resp = await fetch(`${API_BASE}/auth/refresh`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({}),
+      });
+      if (!resp.ok) {
+        clearStoredTokens();
+        return null;
+      }
+      const data = (await resp.json()) as { access_token: string };
+      setStoredTokens(data.access_token);
+      return data.access_token;
+    } catch {
+      return null;
+    } finally {
+      refreshPromise = null;
+    }
+  })();
+
+  return refreshPromise;
 }
 
 async function apiFetch<T>(
@@ -61,7 +75,11 @@ async function apiFetch<T>(
   }
   if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`);
 
-  const resp = await fetch(`${API_BASE}${path}`, { ...init, headers });
+  const resp = await fetch(`${API_BASE}${path}`, {
+    ...init,
+    headers,
+    credentials: 'include',
+  });
 
   if (resp.status === 401 && allowRetry && !path.startsWith('/auth/')) {
     const newToken = await tryRefreshAccessToken();
@@ -195,13 +213,10 @@ export async function signOut(): Promise<void> {
     saveDemoState(state);
     return;
   }
-  const { refreshToken } = getStoredTokens();
-  if (refreshToken) {
-    await apiFetch('/auth/logout', {
-      method: 'POST',
-      body: JSON.stringify({ refresh_token: refreshToken }),
-    }).catch(() => {});
-  }
+  await apiFetch('/auth/logout', {
+    method: 'POST',
+    body: JSON.stringify({}),
+  }).catch(() => {});
   clearStoredTokens();
 }
 
@@ -328,7 +343,7 @@ export async function searchListings(params: {
   condition?: ListingCondition | '';
   minPrice?: number;
   maxPrice?: number;
-  sort?: 'newest' | 'price_asc' | 'price_desc';
+  sort?: 'newest' | 'price_asc' | 'price_desc' | 'relevance';
   page?: number;
   pageSize?: number;
 }): Promise<{ items: Listing[]; total: number }> {
@@ -1041,12 +1056,10 @@ export async function adminViewReportedConversation(
 
 export function createInboxWebSocketUrl(): string | null {
   if (isDemoMode) return null;
-  const { accessToken } = getStoredTokens();
-  if (!accessToken) return null;
   if (API_BASE.startsWith('http://') || API_BASE.startsWith('https://')) {
     const wsBase = API_BASE.replace(/^http/, 'ws').replace(/\/$/, '');
-    return `${wsBase}/ws/inbox?token=${encodeURIComponent(accessToken)}`;
+    return `${wsBase}/ws/inbox`;
   }
   const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-  return `${proto}//${window.location.host}${API_BASE}/ws/inbox?token=${encodeURIComponent(accessToken)}`;
+  return `${proto}//${window.location.host}${API_BASE}/ws/inbox`;
 }
